@@ -1236,6 +1236,7 @@ impl State {
         if let Some(d) = self.tray_drag.as_ref().filter(|d| d.to != TrayDrop::Keep) {
             d.pins(bar.to_mut());
         }
+        if bar.tray_grouped { return vec![]; }
         let of = |key: &String| (0..self.tray.len()).filter(|i| self.tray[*i].available() && self.tray[*i].pin_key == *key).collect::<Vec<_>>();
         bar.tray_pins.iter().flat_map(of).collect()
     }

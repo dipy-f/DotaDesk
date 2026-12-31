@@ -105,6 +105,6 @@ pub(super) unsafe fn open(settings:bool){
 pub(super) unsafe fn redraw(){let hwnd=WINDOW.load(Ordering::Relaxed);if hwnd!=0{InvalidateRect(hwnd,null(),0);}} pub(super) unsafe fn reflow(){let hwnd=WINDOW.load(Ordering::Relaxed);if hwnd!=0&&IsWindowVisible(hwnd)!=0{let sw=GetSystemMetrics(0);let sh=GetSystemMetrics(1);SetWindowPos(hwnd,-1,(sw-W)/2,(sh-HGT-85).max(5),W,HGT,0x0010);}} pub(super) unsafe fn close(){let hwnd=WINDOW.swap(0,Ordering::Relaxed);if hwnd!=0{DestroyWindow(hwnd);}}
 pub(super) unsafe fn selftest()->bool{
  let sample=Panel{apps:vec![App{label:"Spotify".into(),target:"#3".into()},App{label:"Discord".into(),target:"#4".into()},App{label:"Windows Terminal".into(),target:"#0".into()}],query:"term".into(),selected:0,offset:0,mode:false,advanced:false,tabs_mode:false,hits:Vec::new(),hover:None,status:String::new(),last_scan:None};
- let ok=results(&sample)==vec![2]&&score("Visual Studio Code","vsc").is_some()&&score("Spotify","zz").is_none();
- let n=discover().len();let _=fs::write("launcher-test.txt",format!("{} search={} installed_apps_detected={n}",if ok&&n>=9{"PASS"}else{"FAIL"},ok));ok&&n>=9
+ let handoff=settings_handoff_test();let ok=results(&sample)==vec![2]&&score("Visual Studio Code","vsc").is_some()&&score("Spotify","zz").is_none()&&handoff;
+ let n=discover().len();let _=fs::write("launcher-test.txt",format!("{} search={} installed_apps_detected={n} settings_handoff={handoff}",if ok&&n>=9{"PASS"}else{"FAIL"},ok));ok&&n>=9
 }

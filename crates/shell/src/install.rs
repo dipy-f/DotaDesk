@@ -96,6 +96,10 @@ pub fn install() -> Done {
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
         std::fs::copy(&from, &to).map_err(wrong)?;
+        // The signed release channel belongs beside the installed executable too.
+        if let Some(channel) = crate::update_auth::channel() {
+            write_atomic(&home().join("DotaDesk.update-url.txt"), channel.as_bytes()).map_err(wrong)?;
+        }
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;

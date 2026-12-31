@@ -392,6 +392,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.card",
             "bar.desktops",
             "bar.tray_arrow",
+            "bar.tray_grouped",
             "status.seconds",
             "status.date",
             "status.two_lines",
@@ -820,8 +821,12 @@ fn islands(l: &mut List) {
         );
     }
     l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
-    l.toggle(tr("An arrow for the other tray icons"), tr("Opens them next to the bar instead of in quick settings"), cfg.bar.tray_arrow, |c| {
-        c.bar.tray_arrow ^= true;
+    l.toggle(tr("All icons in one arrow"), tr("Keep every visible background app together; remember your pins"), cfg.bar.tray_grouped, |c| {
+        c.bar.set_tray_grouped(!c.bar.tray_grouped);
+    });
+    l.toggle(tr("An arrow for the other tray icons"), tr("Opens them next to the bar instead of in quick settings"), cfg.bar.shows_tray_arrow(), |c| {
+        c.bar.tray_arrow = !c.bar.shows_tray_arrow();
+        c.bar.tray_grouped = false;
         c.bar.place_tray();
     });
     l.section(island_name(Island::Status));

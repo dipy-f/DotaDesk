@@ -149,13 +149,32 @@ fn make_wallpaper(path:&std::path::Path,t:Theme)->std::io::Result<()>{
 }
 unsafe fn open_fixed(hwnd:H,target:&str)->bool{let op=wide("open");let file=wide(target);ShellExecuteW(hwnd,op.as_ptr(),file.as_ptr(),null(),null(),1)>32}
 unsafe fn media(vk:u8){keybd_event(vk,0,0,0);keybd_event(vk,0,2,0);}
+fn collapse_for_settings(s:&mut State)->bool{
+ if !s.desktop||(!s.control&&s.control_start.is_none()){return false;}
+ s.control=false;s.control_anim=0.;s.control_start=None;s.hover_top=None;s.top_hover_strength=0.;s.editing=false;true
+}
+fn settings_handoff_test()->bool{
+ let mut s=State::load();s.desktop=true;s.control=true;s.control_anim=1.;s.control_start=Some((std::time::Instant::now(),0.4));s.hover_top=Some(7);s.top_hover_strength=1.;s.editing=true;
+ let opened=collapse_for_settings(&mut s)&&!s.control&&s.control_anim==0.&&s.control_start.is_none()&&s.hover_top.is_none()&&s.top_hover_strength==0.&&!s.editing;
+ let repeated=!collapse_for_settings(&mut s);s.control_anim=0.4;s.control_start=Some((std::time::Instant::now(),0.4));let animating=collapse_for_settings(&mut s)&&s.control_anim==0.&&s.control_start.is_none();
+ s.desktop=false;s.control=true;let preview=!collapse_for_settings(&mut s)&&s.control;
+ opened&&repeated&&animating&&preview
+}
+// Settings transfers focus to a separate top-level launcher window. Closing the
+// dashboard first also cancels any pending hover/animation callback; never use
+// the normal execute() focus tail after handing off to the launcher.
+unsafe fn open_dashboard_settings(hwnd:H){
+ let collapse=STATE.with(|c|collapse_for_settings(&mut c.borrow_mut()));
+ if collapse{for timer in [3,5,6,7]{KillTimer(hwnd,timer);}gpu_anim::stop();set_desktop_region(hwnd);}
+ launcher::open(true);
+}
 unsafe fn execute(hwnd:H,a:Action){
  match a{
  Action::Close=>{DestroyWindow(hwnd);return},
  Action::Minimize=>{ShowWindow(hwnd,6);return},
  Action::DockApp(i)=>{if !dockapps::launch(hwnd,i){STATE.with(|c|c.borrow_mut().status=format!("Could not open {}",dockapps::APPS[i].label));}},Action::Start=>{media(0x5B);},Action::VolDown=>media(0xAE),Action::VolUp=>media(0xAF),Action::VolMute=>{audio::toggle();},Action::VolumeLevel(v)=>{audio::set(v);},Action::VolumeMixer=>{open_fixed(hwnd,"ms-settings:apps-volume");},Action::AudioOutput=>{open_fixed(hwnd,"ms-settings:sound");},Action::SeekAt(v)=>media::send(media::Command::Seek(v)),Action::Notifications=>{launcher::win_key(b'N');},Action::Clipboard=>{keybd_event(0x5B,0,0,0);keybd_event(0x56,0,0,0);keybd_event(0x56,0,2,0);keybd_event(0x5B,0,2,0);},Action::Tab(i)=>{if i>=8||!STATE.with(|s|s.borrow().top_tabs[i]){return;}if i==2{audio::refresh();}let open=STATE.with(|c|{let mut s=c.borrow_mut();s.control_tab=i.min(7);if !s.control{s.control_anim=current_motion(&s);s.control=true;s.control_start=Some((std::time::Instant::now(),s.control_anim));true}else{false}});if open{begin_control_motion(hwnd);}InvalidateRect(hwnd,null(),0);},Action::Control=>{STATE.with(|c|{let mut s=c.borrow_mut();s.control_anim=current_motion(&s);s.control=!s.control;s.control_start=Some((std::time::Instant::now(),s.control_anim));});begin_control_motion(hwnd);if STATE.with(|c|c.borrow().desktop){set_desktop_region(hwnd);}},Action::Photo=>{choose_photo(hwnd);},Action::Desktop=>{toggle_desktop(hwnd);return},Action::Maximize=>{if STATE.with(|c|c.borrow().desktop){toggle_desktop(hwnd);return}let (maxed,r)=STATE.with(|cell|{let mut s=cell.borrow_mut();if !s.maximized{GetWindowRect(hwnd,&mut s.restore);s.maximized=true;}else{s.maximized=false;}(s.maximized,s.restore)});if maxed{let mut work=Rect::default();SystemParametersInfoW(0x30,0,&mut work as *mut _ as *mut c_void,0);SetWindowPos(hwnd,0,work.left,work.top,work.right-work.left,work.bottom-work.top,0x14);}else{SetWindowPos(hwnd,0,r.left,r.top,r.right-r.left,r.bottom-r.top,0x14);}},
  Action::Prev=>media::send(media::Command::Previous),Action::Play=>media::send(media::Command::Toggle),Action::Next=>media::send(media::Command::Next),Action::Spotify=>{if !open_fixed(hwnd,"spotify:"){STATE.with(|c|c.borrow_mut().status="Spotify is not installed".into());}},
- Action::Explorer=>{let p=std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(||PathBuf::from("C:\\Windows")).join("explorer.exe");open_fixed(hwnd,&p.to_string_lossy());},Action::Settings=>{launcher::open(true);},
+ Action::Explorer=>{let p=std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(||PathBuf::from("C:\\Windows")).join("explorer.exe");open_fixed(hwnd,&p.to_string_lossy());},Action::Settings=>{open_dashboard_settings(hwnd);return},
  Action::DiscordMute=>{discord::shortcut(false);},Action::DiscordDeafen=>{discord::shortcut(true);},Action::DiscordConnect=>{discord::toggle();},Action::Discord=>{if !open_fixed(hwnd,"discord://"){STATE.with(|c|c.borrow_mut().status="Discord app is not registered".into());}},
  Action::Capture=>{if !open_fixed(hwnd,"ms-screenclip:"){STATE.with(|c|c.borrow_mut().status="Open Windows Snipping Tool manually".into());}},
  Action::Apply=>{let (dir,theme,saved)=STATE.with(|c|{let s=c.borrow();(s.dir.clone(),THEMES[s.theme],s.wallpaper_saved)});let res=MessageBoxW(hwnd,wide("Apply this look as your Windows wallpaper? The previous wallpaper path will be saved.").as_ptr(),wide("Dota Desk").as_ptr(),0x21);if res==1{if !saved{let mut buf=[0u16;32768];if SystemParametersInfoW(0x73,buf.len() as U,buf.as_mut_ptr() as *mut c_void,0)!=0{let n=buf.iter().position(|x|*x==0).unwrap_or(buf.len());if fs::write(dir.join("original-wallpaper.txt"),String::from_utf16_lossy(&buf[..n])).is_ok(){STATE.with(|c|c.borrow_mut().wallpaper_saved=true);}}}

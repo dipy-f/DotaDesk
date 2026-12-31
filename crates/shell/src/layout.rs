@@ -393,6 +393,41 @@ mod tests {
     }
 
     #[test]
+    fn one_arrow_keeps_every_visible_icon_and_restores_pins() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        for i in 1..=30 {
+            let mut icon = smooth_platform::tray::Icon::default();
+            icon.pin_key = format!("app:chat:{i}");
+            icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+            st.tray.push(icon);
+            if i <= 10 { st.cfg.bar.toggle_tray_pin(&format!("app:chat:{i}")); }
+        }
+        st.cfg.bar.toggle_tray_hidden("app:chat:29");
+        st.tray[29].hidden = true;
+        st.cfg.bar.tray_arrow = true;
+        let pins = st.tray_pins();
+        let wide = bar::size(&st, &sh, ctx, Island::Tray).0;
+        assert_eq!(pins.len(), 10);
+        st.cfg.bar.set_tray_grouped(true);
+        for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0), (2560.0, 1440.0), (3840.0, 2160.0)] {
+            for edge in Edge::ALL.iter().copied() {
+                ctx.w = w; ctx.h = h; st.cfg.bar.edge = edge;
+                assert!(st.tray_pins().is_empty(), "no pinned slots while grouped");
+                let others = bar::other_tray(&st, ctx);
+                assert_eq!(others, (0..28).collect::<Vec<_>>());
+                let all = islands(&st, &sh, &mut ctx, None);
+                assert_eq!(all.iter().filter(|(i, _)| *i == Island::Tray).count(), 1);
+                assert_eq!(edge.turn(bar::size(&st, &sh, ctx, Island::Tray)).0, 70.0);
+            }
+        }
+        st.cfg.bar.edge = Edge::Bottom;
+        ctx.w = 1920.0; ctx.h = 1080.0;
+        st.cfg.bar.set_tray_grouped(false);
+        assert_eq!(st.tray_pins(), pins);
+        assert_eq!(bar::size(&st, &sh, ctx, Island::Tray).0, wide);
+    }
+    #[test]
     fn neighbours_make_room_for_an_open_panel() {
         let sh = shared();
         for (w, h) in [(1920.0, 1080.0), (2560.0, 1440.0), (1366.0, 768.0), (1080.0, 1920.0)] {

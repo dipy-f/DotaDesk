@@ -355,7 +355,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.cfg.quick.percent = true;
             What::Quick(Quick::Main)
         }
-        "tray-quick" | "tray-pins" | "tray-bar" | "tray-arrow" => {
+        "tray-quick" | "tray-pins" | "tray-bar" | "tray-arrow" | "tray-grouped" | "tray-grouped-pins" | "tray-grouped-bar" => {
             for (id, label) in [
                 ("Microsoft.Windows.Explorer", "Explorer"),
                 (r"C:\Windows\System32\notepad.exe", "Notepad"),
@@ -377,7 +377,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 }
             }
             match name {
-                "tray-bar" => {
+                "tray-grouped" => {
+                    st.cfg.bar.set_tray_grouped(true);
+                    What::Widget(Island::Tray)
+                }
+                "tray-grouped-pins" => {
+                    st.cfg.bar.set_tray_grouped(true);
+                    What::Quick(Quick::Tray)
+                }
+                "tray-bar" | "tray-grouped-bar" => {
+                    if name == "tray-grouped-bar" { st.cfg.bar.set_tray_grouped(true); }
                     for i in [Island::Wallpaper, Island::Github, Island::Ai] {
                         st.cfg.bar.put(i, None);
                     }

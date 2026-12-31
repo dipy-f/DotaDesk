@@ -487,13 +487,13 @@ pub fn status(st: &State) -> Vec<String> {
 /// The pinned icons, and how many of them a screen has room for. Without the arrow one place is for the number of the others.
 fn pinned_tray(st: &State, ctx: Ctx) -> (Vec<usize>, usize) {
     let (pins, slots) = (st.tray_pins(), ((st.cfg.bar.edge.turn((ctx.w, ctx.h)).0 * 0.18 / 32.0) as usize).max(2));
-    let visible = if pins.len() > slots && !st.cfg.bar.tray_arrow { slots - 1 } else { pins.len().min(slots) };
+    let visible = if pins.len() > slots && !st.cfg.bar.shows_tray_arrow() { slots - 1 } else { pins.len().min(slots) };
     (pins, visible)
 }
 /// What is behind the arrow.
 pub fn other_tray(st: &State, ctx: Ctx) -> Vec<usize> {
     let (pins, visible) = pinned_tray(st, ctx);
-    let mut all = if st.cfg.bar.tray_arrow { st.tray_icons() } else { vec![] };
+    let mut all = if st.cfg.bar.shows_tray_arrow() { st.tray_icons() } else { vec![] };
     all.retain(|i| !pins[..visible].contains(i));
     all
 }
@@ -514,7 +514,7 @@ fn cell(slot: Rect, edge: Edge, long: f32, deep: f32) -> Rect {
 }
 
 fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
-    let ((pins, visible), arrow) = (pinned_tray(st, ctx), st.cfg.bar.tray_arrow);
+    let ((pins, visible), arrow) = (pinned_tray(st, ctx), st.cfg.bar.shows_tray_arrow());
     let others = !other_tray(st, ctx).is_empty();
     let edge = edge(st);
     f.gap(5.0);

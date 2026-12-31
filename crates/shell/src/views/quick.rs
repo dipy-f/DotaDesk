@@ -19,7 +19,7 @@ const DEVICES: &str = "ms-settings:bluetooth";
 
 /// The icons in the quick settings themselves.
 fn tray(st: &State) -> Vec<usize> {
-    if st.cfg.bar.tray_arrow {
+    if st.cfg.bar.shows_tray_arrow() {
         vec![]
     } else {
         st.tray_icons()
@@ -40,6 +40,9 @@ fn tray_label(st: &State, i: usize) -> String {
     }
 }
 
+pub(super) fn toggle_grouped() -> Act {
+    Act::Set(Rc::new(move |cfg| cfg.bar.set_tray_grouped(!cfg.bar.tray_grouped)))
+}
 pub(super) fn toggle_pin(key: String) -> Act {
     Act::Set(Rc::new(move |cfg| cfg.bar.toggle_tray_pin(&key)))
 }
@@ -231,7 +234,7 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
         }
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Vpn => (PAD * 2.0 + 48.0 + (st.net.vpns.len() as f32 * 48.0).max(150.0) + 46.0).min(440.0),
-        Quick::Tray => (PAD * 2.0 + 48.0 + every_tray(st).len().max(1) as f32 * 46.0).min(500.0),
+        Quick::Tray => (PAD * 2.0 + 48.0 + 50.0 + every_tray(st).len().max(1) as f32 * 46.0).min(500.0),
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)).min(620.0),
         Quick::Power => {
             let above = if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 };
@@ -247,7 +250,15 @@ pub fn draw(ui: &mut Ui, q: Quick) {
         Quick::Main => main(ui, a),
         Quick::Tray => {
             let mut a = a;
-            head(ui, &mut a, tr("Show on the bar"), None);
+            head(ui, &mut a, tr("Tray icons"), None);
+            let row = a.cut_top(42.0);
+            a.cut_top(8.0);
+            ui.plate(row, 13.0, ui.c.card);
+            let label = tr("All icons in one arrow");
+            ui.toggle(row, 12.0, 13.0, ui.st.cfg.bar.tray_grouped, label, toggle_grouped());
+            let mut title = row.inset(12.0, 0.0);
+            title.cut_right(54.0);
+            ui.text(label, title, 13.0, 600, ui.c.text);
             let n = every_tray(ui.st).len();
             if n == 0 {
                 ui.center(tr("No tray icons"), a, 13.0, 400, ui.c.dim);
@@ -708,7 +719,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 let r = a.cut_top(46.0).inset(0.0, 2.0);
                 let key = st.tray[i].pin_key.clone();
                 let label = tray_label(st, i);
-                let on = st.cfg.bar.tray_pins.contains(&key);
+                let on = !st.cfg.bar.tray_grouped && st.cfg.bar.tray_pins.contains(&key);
                 let hidden = st.cfg.bar.tray_hidden.contains(&key);
                 ui.plate(r, 13.0, c.card);
                 let mut row = r.inset(12.0, 0.0);
@@ -929,6 +940,23 @@ mod tests {
         assert!(device(&st, &phones).is_none() && device(&st, &mouse).is_some());
         st.net.asked = asked(true);
         assert!(matches!(device(&st, &phones), Some(Act::Device(_, true))));
+    }
+    #[test]
+    fn grouped_tray_control_runs_the_actual_set_action() {
+        use crate::ui::tests::{screen, state, Easel};
+        let mut st = state();
+        st.cfg.bar.toggle_tray_pin("app:chat:1");
+        let ctx = screen(1080.0);
+        let easel = Easel::new();
+        for expected in [true, false] {
+            let out = easel.draw(&st, ctx, size(&st, ctx, Quick::Tray), |ui| draw(ui, Quick::Tray));
+            let toggle = out.spots.iter().find(|s| s.label == tr("All icons in one arrow")).unwrap();
+            assert!(matches!(toggle.role, Role::Toggle(on) if on == !expected));
+            let Act::Set(action) = &toggle.act else { panic!("group toggle is not actionable") };
+            action(&mut st.cfg);
+            assert_eq!(st.cfg.bar.tray_grouped, expected);
+            assert_eq!(st.cfg.bar.tray_pins, ["app:chat:1"]);
+        }
     }
     #[test]
     fn mixer_keeps_volume_and_tray_in_place() {

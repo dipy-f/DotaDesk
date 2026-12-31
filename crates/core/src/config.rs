@@ -558,6 +558,8 @@ pub struct Bar {
     pub tray_hidden: Vec<String>,
     /// An arrow next to the pinned ones opens the others, instead of the quick settings.
     pub tray_arrow: bool,
+    /// Put all visible notification icons behind one arrow without losing stored pins.
+    pub tray_grouped: bool,
 }
 
 /// Where a screen differs from the others. What is not said here follows the settings for all of them.
@@ -702,7 +704,7 @@ impl Bar {
     }
     /// Whether there is something for the island of the tray.
     pub fn has_tray(&self) -> bool {
-        self.tray_arrow || !self.tray_pins.is_empty()
+        self.tray_grouped || self.tray_arrow || !self.tray_pins.is_empty()
     }
     /// What is pinned needs an island. It starts next to the clock, wherever that is.
     pub fn place_tray(&mut self) {
@@ -712,7 +714,25 @@ impl Bar {
             row.insert(at, Island::Tray);
         }
     }
+    /// Grouped mode always provides the arrow, independent of the overflow setting.
+    pub fn shows_tray_arrow(&self) -> bool {
+        self.tray_grouped || self.tray_arrow
+    }
+    pub fn set_tray_grouped(&mut self, on: bool) {
+        self.tray_grouped = on;
+        if on { self.place_tray(); }
+    }
     pub fn toggle_tray_pin(&mut self, key: &str) {
+        // An explicit pin action opts out of grouped mode and preserves the other pins.
+        if self.tray_grouped {
+            self.tray_grouped = false;
+            self.tray_arrow = true;
+            if !self.tray_pins.iter().any(|k| k == key) {
+                self.drop_tray(key, &TrayDrop::Pin(None));
+            }
+            self.place_tray();
+            return;
+        }
         if self.tray_pins.iter().any(|k| k == key) {
             self.tray_pins.retain(|k| k != key);
         } else {
@@ -729,6 +749,10 @@ impl Bar {
     }
     /// What letting go of a dragged tray icon does to the pins. The order in the panels is up to `tray_order`.
     pub fn drop_tray(&mut self, key: &str, to: &TrayDrop) {
+        if self.tray_grouped && matches!(to, TrayDrop::Pin(_)) {
+            self.tray_grouped = false;
+            self.tray_arrow = true;
+        }
         match to {
             TrayDrop::Keep | TrayDrop::Among(_) => return,
             TrayDrop::Pin(Some(before)) if before == key => return,
@@ -764,6 +788,7 @@ impl Bar {
             *keys = keys.iter().map(|k| lasting(k)).filter(|k| seen.insert(k.clone())).collect();
         }
         self.tray_hidden.retain(|k| !self.tray_pins.contains(k));
+        if self.tray_grouped { self.place_tray(); }
         self.distance = if self.distance.is_finite() { self.distance.clamp(0.0, Bar::DISTANCE_MAX).round() } else { 8.0 };
         self.growth = if self.growth.is_finite() { self.growth.clamp(Bar::GROWTH_MIN, Bar::GROWTH_MAX) } else { 1.4 };
         self.recent = self.recent.min(Bar::RECENT_MAX);
@@ -1185,6 +1210,7 @@ impl Default for Bar {
             by_tray: vec![],
             tray_hidden: vec![],
             tray_arrow: false,
+            tray_grouped: false,
         }
     }
 }
@@ -1476,7 +1502,13 @@ impl Config {
         c
     }
     pub fn load(path: &Path) -> Config {
-        let Some(t) = crate::store::read(path) else { return Config::default() };
+        let Some(t) = crate::store::read(path) else {
+            let mut c = Config::default();
+            // New installations open every background icon from one arrow.
+            c.bar.tray_arrow = true;
+            c.bar.set_tray_grouped(true);
+            return c;
+        };
         if t.parse::<toml::Table>().is_err() {
             // A slip made by hand would otherwise be lost for good with the next change.
             let _ = std::fs::copy(path, path.with_extension("broken.toml"));
@@ -1694,6 +1726,39 @@ mod tests {
         assert_eq!(c.bar.tray_order, ["app:chat:2", "class:Some:Window:any"]);
         assert_eq!(c.bar.tray_hidden, ["app:chat:2", "app:old:any"], "what is pinned is not hidden");
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+    #[test]
+    fn grouped_tray_keeps_pins_and_restores_them() {
+        let mut b = Bar::default();
+        b.toggle_tray_pin("app:chat:1");
+        b.toggle_tray_pin("app:mail:2");
+        b.toggle_tray_hidden("app:hidden:3");
+        let pins = b.tray_pins.clone();
+        b.set_tray_grouped(true);
+        assert!(b.shows_tray_arrow() && b.has_tray());
+        assert_eq!(b.tray_pins, pins);
+        assert_eq!(b.tray_hidden, ["app:hidden:3"]);
+        let c = Config { bar: b.clone(), ..Default::default() };
+        let mut parsed = Config::parse(&toml::to_string_pretty(&c).unwrap()).bar;
+        assert!(parsed.tray_grouped && parsed.zone(Island::Tray).is_some());
+        parsed.set_tray_grouped(false);
+        assert!(!parsed.shows_tray_arrow());
+        assert_eq!(parsed.tray_pins, pins);
+        parsed.set_tray_grouped(true);
+        parsed.toggle_tray_pin("app:chat:1");
+        assert!(!parsed.tray_grouped && parsed.shows_tray_arrow());
+        assert_eq!(parsed.tray_pins, pins);
+        parsed.set_tray_grouped(true);
+        parsed.drop_tray("app:new:4", &TrayDrop::Pin(None));
+        assert!(!parsed.tray_grouped && parsed.tray_pins.contains(&"app:new:4".into()));
+        let old = Config::parse("[bar]\ntray_arrow = false\ntray_pins = ['app:chat:1']");
+        assert!(!old.bar.tray_grouped && !old.bar.tray_arrow);
+        assert_eq!(old.bar.tray_pins, ["app:chat:1"]);
+        let missing = std::env::temp_dir().join(format!("dotadesk-fresh-tray-{}.toml", std::process::id()));
+        assert!(!missing.exists());
+        let fresh = Config::load(&missing);
+        assert!(fresh.bar.tray_grouped && fresh.bar.shows_tray_arrow());
+        assert!(fresh.bar.zone(Island::Tray).is_some());
     }
     #[test]
     fn tray_pins_keep_their_order_and_their_place_on_the_bar() {
