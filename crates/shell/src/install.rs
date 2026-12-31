@@ -93,11 +93,12 @@ pub fn install() -> Done {
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
     let (from, to) = (exe(), home().join("DotaDesk.exe"));
     if from != to {
+        let override_channel = crate::update_auth::explicit_channel().map_err(|_| wrong("DotaDesk update channel override is invalid or unreadable"))?;
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
         std::fs::copy(&from, &to).map_err(wrong)?;
         // The signed release channel belongs beside the installed executable too.
-        if let Some(channel) = crate::update_auth::channel() {
+        if let Some(channel) = override_channel {
             write_atomic(&home().join("DotaDesk.update-url.txt"), channel.as_bytes()).map_err(wrong)?;
         }
     }

@@ -62,6 +62,8 @@ pub fn draw(ui: &mut Ui) {
     let sub = match (&u.stage, newer) {
         (_, true) => tr("You have {}").replace("{}", &own.to_string()),
         (Stage::Looking, _) => tr("Looking for a new version…").into(),
+        (Stage::Failed(_), false) => tr("Could not verify the latest version").into(),
+        (_, false) if u.looked.is_none() => tr("Look for a new one").into(),
         _ => tr("This is the newest version").into(),
     };
     ui.text(&sub, rect(head.x, head.y + 26.0, head.w, 18.0), 12.5, 400, c.dim);

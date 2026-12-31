@@ -20,6 +20,7 @@ pub enum Answer {
     /// There is no release, or none this program could use.
     Nothing,
     Unconfigured,
+    Invalid,
     Silence,
 }
 
@@ -49,7 +50,17 @@ pub fn clean_beside(exe: &Path) {
 
 pub fn look(link: &Link) {
  let link=link.clone();let Some(channel)=crate::update_auth::channel() else{link.send(Msg::Release(Answer::Unconfigured));return;};
- thread("update",move||{let result=match web::get_up_to(&channel,64*1024){Ok(t)=>crate::update_auth::remember(t).map_or(Answer::Nothing,Answer::Newest),Err(e) if web::missing(&e)=>Answer::Nothing,Err(_)=>Answer::Silence};link.send(Msg::Release(result));});
+ thread("update", move || {
+    let result = match web::get_up_to(&channel, 64*1024) {
+        Ok(t) => match crate::update_auth::remember(t) {
+            Ok(Some(r)) => Answer::Newest(r),
+            Ok(None) => Answer::Nothing,
+            Err(_) => Answer::Invalid,
+        },
+        Err(_) => Answer::Silence,
+    };
+    link.send(Msg::Release(result));
+ });
 }
 /// Fetch it and put it in place. When that has worked, this program only has to end.
 pub fn fetch(link: &Link, r: Release, trial: bool) {

@@ -4,7 +4,7 @@ A Windows desktop customization app based on Smooth 0.7.1, extended with desktop
 
 ## Download
 
-Download `DotaDesk-v1.0.1.zip` from [Releases](https://github.com/dipy-f/DotaDesk/releases/latest). Extract it into a folder and run DotaDesk.exe. Keep DotaDesk.update-url.txt beside the executable for update checks. The first version is a release candidate; Windows may display a warning because the executable is not Authenticode-signed. Do not disable your security protections.
+Download `DotaDesk-v1.0.2.zip` from [Releases](https://github.com/dipy-f/DotaDesk/releases/latest). Extract it into a folder and run DotaDesk.exe. The official signed update channel is built into DotaDesk 1.0.2+, so a separate channel file is optional. The first version is a release candidate; Windows may display a warning because the executable is not Authenticode-signed. Do not disable your security protections.
 
 ## Source and license
 
@@ -15,3 +15,5 @@ Updates use signed manifests with an embedded public key; no private signing mat
 ## Uninstall DotaDesk or Smooth
 
 Download [DotaDesk-Uninstaller.exe](https://github.com/dipy-f/DotaDesk/releases/latest/download/DotaDesk-Uninstaller.exe) and choose the exact installed or portable copies to remove. It restores the Windows taskbar and retains personal data. See [the uninstaller guide and source](tools/uninstaller/README.md).
+## Older copies not receiving updates
+Run [DotaDesk-Fix-Updates.exe](https://github.com/dipy-f/DotaDesk/releases/latest/download/DotaDesk-Fix-Updates.exe) once for raw 1.0.0/1.0.1 copies missing the channel, or download 1.0.2 once. Automatic checks respect Settings > About.

@@ -1433,7 +1433,7 @@ impl Config {
     }
     pub fn recent_top_notifications(&self) -> bool { self.alerts.discord_top && !self.home.notifications && !self.alerts.in_pill && !self.alerts.codes }
     pub fn repair(&mut self) {
-        // DotaDesk update checks require a separately configured signed release channel.
+        // Update checks always require a signed manifest, whether using the built-in channel or a local override.
         // A language this version does not have, from a newer one or a typo, follows the system.
         if crate::i18n::find(&self.general.language).is_none() {
             self.general.language = crate::i18n::AUTO.into();

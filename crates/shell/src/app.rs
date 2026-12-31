@@ -3414,12 +3414,19 @@ impl App {
         u.stage = Stage::Rest;
         match a {
             Answer::Newest(r) => (u.release, u.looked) = (Some(r), Some(util::local_now())),
-            Answer::Nothing => {u.release=None;u.looked=Some(util::local_now());}, Answer::Unconfigured => {u.release=None;if asked{u.stage=Stage::Failed("DotaDesk update channel is not configured yet.".into());}},
+            Answer::Nothing => {u.release=None;u.looked=Some(util::local_now());},
+            Answer::Unconfigured => {
+                u.release = None; u.looked = None;
+                u.stage = Stage::Failed("DotaDesk update channel override is invalid or unreadable".into());
+            },
+            Answer::Invalid => {
+                u.release = None; u.looked = None;
+                u.stage = Stage::Failed("DotaDesk update signature could not be verified".into());
+            },
             Answer::Silence => {
-                if asked {
-                    u.stage = Stage::Failed("DotaDesk update channel is unavailable".into());
-                }
-                self.later(Tick::Update, 30 * 60_000);
+                u.release = None; u.looked = None;
+                u.stage = Stage::Failed("DotaDesk update channel is unavailable".into());
+                if self.st.cfg.general.updates { self.later(Tick::Update, 30 * 60_000); }
             }
         }
         self.dirty |= topic::UPDATE;
