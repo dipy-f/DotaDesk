@@ -659,13 +659,18 @@ impl App {
                     DispatchMessageW(&m);
                 }
             }
-            while let Some(e) = win::next() {
+            while !self.quit {
+                let Some(e) = win::next() else { break };
                 self.event(e);
             }
+            // A quit/restart must not start more work from a queued click or timer.
+            if self.quit { break; }
             self.link.awake();
-            while let Ok(m) = self.rx.try_recv() {
+            while !self.quit {
+                let Ok(m) = self.rx.try_recv() else { break };
                 self.message(m);
             }
+            if self.quit { break; }
             let now = Instant::now();
             let due: Vec<Tick> = self.timers.iter().filter(|t| t.1 <= now).map(|t| t.0).collect();
             for t in due {
@@ -3720,6 +3725,24 @@ impl App {
         self.writer.finish();
     }
 
+    pub fn restart_dota(&mut self) {
+        if self.quit { return; }
+        if self.st.update.busy() {
+            self.say("Restart DotaDesk", "Please wait until DotaDesk finishes updating.");
+            return;
+        }
+        if self.run.trial || self.run.hands_off {
+            self.say("Restart DotaDesk", "Close and reopen DotaDesk in trial mode.");
+            return;
+        }
+        // Save before signalling the guard; leave() also finishes writing and restores Windows.
+        self.save_now();
+        if crate::guard::request_restart() {
+            self.quit();
+        } else {
+            self.say("Could not restart DotaDesk", "The restart helper is not ready. Please try again.");
+        }
+    }
     pub fn quit(&mut self) {
         self.quit = true;
     }

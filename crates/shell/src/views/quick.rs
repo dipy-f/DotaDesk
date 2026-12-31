@@ -201,7 +201,7 @@ fn tiles_height(n: usize, (cols, h): (usize, f32)) -> f32 {
     }
 }
 fn small_height(st: &State) -> f32 {
-    let h = tiles_height(tiles(st, false).len(), SMALL);
+    let h = tiles_height(tiles(st, false).len() + 1, SMALL);
     // The mixer takes their place, and has to fit into it.
     if st.mixer {
         h.max(tiles_height(8, SMALL))
@@ -445,13 +445,50 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
     small(ui, r, t, glyph, name, on, act);
 }
 
+fn restart_action(update: &Update) -> Act {
+    if update.busy() { Act::None } else { Act::RestartDotaDesk }
+}
+
+fn restart_tile(ui: &mut Ui, r: Rect) {
+    let c = ui.c;
+    let busy = ui.st.update.busy();
+    let label = "Restart DotaDesk";
+    ui.plate(r, 15.0, c.card);
+    ui.p.icon(g::REFRESH, rect(r.x, r.y + 8.0, r.w, 23.0), 17.0, if busy { c.dim } else { c.text });
+    ui.center("Restart", rect(r.x + 2.0, r.bottom() - 33.0, r.w - 4.0, 14.0), 10.8, 600, c.dim);
+    ui.center("DotaDesk", rect(r.x + 2.0, r.bottom() - 19.0, r.w - 4.0, 14.0), 10.8, 400, c.dim);
+    let s = ui.spot(r, label, 15.0, restart_action(&ui.st.update));
+    if busy {
+        s.glow = None;
+        s.detail = "Wait until the update finishes".into();
+        s.tip = Some(s.detail.clone());
+    } else {
+        s.tip = Some("Restart DotaDesk only".into());
+    }
+}
+
 fn small_tiles(ui: &mut Ui, mut a: Rect) {
-    for row in tiles(ui.st, false).chunks(SMALL.0) {
+    // Always present, including in an older customized tile configuration.
+    // It follows Accessibility on the default layout.
+    let list: Vec<_> = tiles(ui.st, false).into_iter().map(Some).chain(std::iter::once(None)).collect();
+    for row in list.chunks(SMALL.0) {
         for (t, r) in row.iter().zip(a.cut_top(SMALL.1).columns(SMALL.0, 8.0)) {
-            small_tile(ui, r, *t);
+            if let Some(t) = *t { small_tile(ui, r, t); } else { restart_tile(ui, r); }
         }
         a.cut_top(8.0);
     }
+}
+
+#[test]
+fn restart_is_an_app_action_and_disabled_during_update() {
+    let mut u = Update::default();
+    assert!(matches!(restart_action(&u), Act::RestartDotaDesk));
+    u.stage = Stage::Looking;
+    assert!(matches!(restart_action(&u), Act::RestartDotaDesk));
+    u.stage = Stage::Fetching(0.5);
+    assert!(matches!(restart_action(&u), Act::None));
+    u.stage = Stage::Ready;
+    assert!(matches!(restart_action(&u), Act::None));
 }
 
 /// What a slider is set to, at its end. The filled part may reach into the text, which changes its colour there.

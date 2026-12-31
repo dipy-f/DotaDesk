@@ -57,6 +57,9 @@ pub fn give_back() {
 /// The guard itself.
 pub fn watch(pid: u32) {
     let before = crashes();
+    // The UI signals this event before a deliberate restart. Keeping its handle
+    // here means only the existing watchdog can accept the handoff.
+    let request = unsafe { CreateEventW(None, true, false, &restart_name(pid)).ok() };
     // It may have ended before we could look. Then nobody knows how, but the taskbar is still to be put back.
     let end = unsafe {
         OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok().map(|p| {
@@ -70,6 +73,7 @@ pub fn watch(pid: u32) {
             (code, since.elapsed())
         })
     };
+    let requested = request.is_some_and(|h| unsafe { let set = WaitForSingleObject(h, 0) == WAIT_OBJECT_0; let _ = CloseHandle(h); set });
     // The next copy may be there already, or come at any time. It looks after the taskbar itself.
     let put_back = || {
         if !running() {
@@ -84,6 +88,14 @@ pub fn watch(pid: u32) {
         smooth_platform::wins::peek(None);
     }
     put_back();
+    // The old process ended and restoration finished. This is our last action,
+    // so this watchdog cannot interfere with the replacement.
+    if restart_after(requested, end.as_ref().map(|(code, _)| *code), running()) {
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = Command::new(exe).creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn();
+        }
+        return;
+    }
     let row = end.and_then(|(code, lived)| again(code, lived, before));
     if let (Some(row), false, Ok(exe)) = (row, running(), std::env::current_exe()) {
         let _ = Command::new(exe).env(CRASHES, row.to_string()).spawn();
@@ -102,6 +114,24 @@ pub fn watch(pid: u32) {
 fn name() -> HSTRING {
     let id = util::data_dir().to_string_lossy().to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
     HSTRING::from(format!("Local\\SmoothShell-{id:016x}"))
+}
+fn restart_name(pid: u32) -> HSTRING {
+    HSTRING::from(format!("{}-Restart-{pid}", name().to_string_lossy()))
+}
+fn signal_restart(event_name: &HSTRING) -> bool {
+    unsafe {
+        let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, event_name) else { return false };
+        let ok = SetEvent(event).is_ok();
+        let _ = CloseHandle(event);
+        ok
+    }
+}
+/// Never quit if the existing watchdog cannot accept the restart handoff.
+pub fn request_restart() -> bool {
+    signal_restart(&restart_name(std::process::id()))
+}
+fn restart_after(requested: bool, exit: Option<u32>, other_running: bool) -> bool {
+    requested && exit == Some(0) && !other_running
 }
 fn running() -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()).map(|m| CloseHandle(m)).is_ok() }
@@ -132,6 +162,26 @@ pub fn ended(pid: u32, time: Duration) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn restart_requires_a_clean_intent_and_no_other_running_copy() {
+        assert!(restart_after(true, Some(0), false));
+        assert!(!restart_after(false, Some(0), false));
+        assert!(!restart_after(true, Some(PANIC), false));
+        assert!(!restart_after(true, None, false));
+        assert!(!restart_after(true, Some(0), true));
+    }
+    #[test]
+    fn restart_event_only_signals_an_existing_guard() {
+        let name = HSTRING::from(format!("Local\\DotaDeskRestartTest-{}", std::process::id()));
+        assert!(!signal_restart(&name));
+        unsafe {
+            let event = CreateEventW(None, true, false, &name).unwrap();
+            assert!(signal_restart(&name));
+            assert_eq!(WaitForSingleObject(event, 0), WAIT_OBJECT_0);
+            let _ = CloseHandle(event);
+        }
+        assert!(!signal_restart(&name));
+    }
     #[test]
     fn only_a_crash_that_did_not_come_at_once_is_followed_by_a_new_start() {
         let (soon, late) = (Duration::from_secs(5), Duration::from_secs(300));

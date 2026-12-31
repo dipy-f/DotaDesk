@@ -1,4 +1,4 @@
-DotaDesk 1.0.2 — release candidate based on Smooth 0.7.1 (GPL-3.0-only).
+DotaDesk 1.0.3 — release candidate based on Smooth 0.7.1 (GPL-3.0-only).
 Build from this directory with Rust 1.90+ and a Windows Rust toolchain:
   cargo build --profile fast --locked -p smooth-shell
 The tested Windows x64 build was built with the GNU toolchain and stripped afterward.

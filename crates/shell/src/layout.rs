@@ -393,6 +393,31 @@ mod tests {
     }
 
     #[test]
+    fn normal_overflow_arrow_keeps_pins_and_opens_only_other_icons() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.tray_arrow = true;
+        st.cfg.bar.tray_arrow_initialized = true;
+        st.cfg.bar.place_tray();
+        for i in 1..=6 {
+            let mut icon = smooth_platform::tray::Icon::default();
+            icon.pin_key = format!("app:chat:{i}");
+            icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+            st.tray.push(icon);
+        }
+        st.cfg.bar.toggle_tray_pin("app:chat:1");
+        st.cfg.bar.toggle_tray_hidden("app:chat:6");
+        assert!(!st.cfg.bar.tray_grouped);
+        assert_eq!(st.tray_pins(), vec![0]);
+        assert_eq!(bar::other_tray(&st, ctx), vec![1, 2, 3, 4]);
+        assert_eq!(islands(&st, &sh, &mut ctx, None).iter().filter(|(i, _)| *i == Island::Tray).count(), 1);
+        let with_arrow = bar::size(&st, &sh, ctx, Island::Tray).0;
+        st.cfg.bar.tray_arrow = false;
+        assert!(bar::other_tray(&st, ctx).is_empty());
+        assert_eq!(st.tray_pins(), vec![0]);
+        assert_eq!(with_arrow - bar::size(&st, &sh, ctx, Island::Tray).0, 28.0);
+    }
+    #[test]
     fn one_arrow_keeps_every_visible_icon_and_restores_pins() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);

@@ -54,20 +54,24 @@ const THEMES:[Theme;14]=[
  Theme{name:"Midnight blue",top:0x07162b,bottom:0x344a8a,accent:0x91b9ff,mountain:0x17243e,night:true}
 ];
 #[derive(Clone)] struct Todo {done:bool,text:String}
-#[derive(Copy,Clone)] enum Action {DockApp(usize),Start,Control,Tab(usize),VolDown,VolMute,VolUp,Clipboard,Habit(usize),Spotify,ThemePrev,ThemeNext,Theme(usize),Prev,Play,Next,Toggle(usize),Remove(usize),Edit,Add,Explorer,Settings,Discord,Apply,Restore,Photo,Desktop,Maximize,Minimize,Close,Capture,Focus,Feed,DiscordConnect,DiscordMute,DiscordDeafen,SeekAt(u8),VolumeLevel(u8),VolumeMixer,AudioOutput,Notifications}
+#[derive(Copy,Clone)] enum Action {DockApp(usize),Start,Control,Tab(usize),VolDown,VolMute,VolUp,Clipboard,Habit(usize),Spotify,ThemePrev,ThemeNext,Theme(usize),Prev,Play,Next,Toggle(usize),Remove(usize),TaskPage(usize),Edit,Add,Explorer,Settings,Discord,Apply,Restore,Photo,Desktop,Maximize,Minimize,Close,Capture,Focus,Feed,DiscordConnect,DiscordMute,DiscordDeafen,SeekAt(u8),VolumeLevel(u8),VolumeMixer,AudioOutput,Notifications}
 #[derive(Copy,Clone)] struct Hit{rect:Rect,action:Action}
-struct State {theme:usize,todos:Vec<Todo>,habits:[bool;21],edit:String,editing:bool,hit:Vec<Hit>,dir:PathBuf,maximized:bool,restore:Rect,desktop:bool,desktop_restore:Rect,control:bool,control_anim:f32,control_start:Option<(std::time::Instant,f32)>,control_tab:usize,hover_dock:Option<usize>,hover_scale:f32,hover_top:Option<usize>,top_hover_strength:f32,last_media:u64,last_discord:u64,focus_end:Option<std::time::Instant>,pet:u32,status:String,last_minute:u16,wallpaper_saved:bool,show_week:bool,show_right:bool,hide_native:bool,show_calendar:bool,clock_position:u8,music_position:u8,week_position:u8,show_dash:bool,show_moon:bool,show_focus:bool,show_lyrics:bool,auto_immersive:bool,top_tabs:[bool;8],hover_open:bool,moon_position:u8,calendar_position:u8,focus_position:u8,auto_theme:bool,clock12:bool,date_style:u8,clock_style:u8}
+struct State {theme:usize,todos:Vec<Todo>,task_page:usize,habits:[bool;21],edit:String,editing:bool,hit:Vec<Hit>,dir:PathBuf,maximized:bool,restore:Rect,desktop:bool,desktop_restore:Rect,control:bool,control_anim:f32,control_start:Option<(std::time::Instant,f32)>,control_tab:usize,hover_dock:Option<usize>,hover_scale:f32,hover_top:Option<usize>,top_hover_strength:f32,last_media:u64,last_discord:u64,focus_end:Option<std::time::Instant>,pet:u32,status:String,last_minute:u16,wallpaper_saved:bool,show_week:bool,show_right:bool,hide_native:bool,show_calendar:bool,clock_position:u8,music_position:u8,week_position:u8,show_dash:bool,show_moon:bool,show_focus:bool,show_lyrics:bool,auto_immersive:bool,top_tabs:[bool;8],hover_open:bool,moon_position:u8,calendar_position:u8,focus_position:u8,auto_theme:bool,clock12:bool,date_style:u8,clock_style:u8}
 impl State {
  fn load()->Self{
   let dir=std::env::current_exe().ok().and_then(|p|p.parent().map(|p|p.to_path_buf())).unwrap_or_else(||PathBuf::from("."));
+  Self::load_from(dir)
+ }
+ fn load_from(dir:PathBuf)->Self{
   let theme=fs::metadata(dir.join("theme.txt")).ok().filter(|m|m.len()<128).and_then(|_|fs::read_to_string(dir.join("theme.txt")).ok()).and_then(|s|s.trim().parse::<usize>().ok()).filter(|n|*n<14).unwrap_or(0);
   let todos=fs::metadata(dir.join("tasks.txt")).ok().filter(|m|m.len()<16384).and_then(|_|fs::read_to_string(dir.join("tasks.txt")).ok()).map(|s|s.lines().take(8).filter_map(|l|{let (k,t)=l.split_once('\t')?;Some(Todo{done:k=="1",text:t.chars().take(75).collect()})}).collect()).unwrap_or_else(||Vec::new());
   let wallpaper_saved=dir.join("original-wallpaper.txt").is_file();let options=fs::read_to_string(dir.join("desktop-options.txt")).unwrap_or_else(|_|"0100".into());let opts=options.as_bytes();let show_week=opts.first()==Some(&49u8);let show_right=opts.get(1)!=Some(&48u8);let hide_native=opts.get(2)==Some(&49u8);let show_calendar=opts.get(3)==Some(&49u8);let pos=|i|match opts.get(i){Some(b'1')=>1,Some(b'2')=>2,Some(b'3')=>3,_=>0};let clock_position=pos(4);let music_position=pos(5);let week_position=pos(6);let flag=|i|opts.get(i)!=Some(&b'0');let show_dash=flag(7);let show_moon=flag(8);let show_focus=flag(9);let show_lyrics=flag(10);let auto_immersive=flag(11);let top_tabs=std::array::from_fn(|i|flag(12+i));let hover_open=flag(20);let old_right=|i,visible|if opts.get(i).is_some(){pos(i)}else if show_right&&visible{1}else{2};let moon_position=old_right(21,show_moon);let calendar_position=old_right(22,show_calendar);let focus_position=old_right(23,show_focus);let auto_theme=flag(24);let clock12=opts.get(25)==Some(&b'1');let date_style=pos(26).min(2);let clock_style=opts.get(27).copied().unwrap_or(b'0').saturating_sub(b'0').min(5);let active_tab=top_tabs.iter().position(|x|*x).unwrap_or(0);
-  let mut habits=[false;21];if let Ok(bits)=fs::read_to_string(dir.join("habits.txt")){for (i,b) in bits.bytes().take(21).enumerate(){habits[i]=b==b'1';}}Self{theme,todos,habits,edit:String::new(),editing:false,hit:Vec::new(),dir,maximized:false,restore:Rect::default(),desktop:false,desktop_restore:Rect::default(),control:false,control_anim:0.,control_start:None,control_tab:active_tab,hover_dock:None,hover_scale:0.,hover_top:None,top_hover_strength:0.,last_media:0,last_discord:0,focus_end:None,pet:0,status:"Local only  /  Ready".into(),last_minute:99,wallpaper_saved,show_week,show_right,hide_native,show_calendar,clock_position,music_position,week_position,show_dash,show_moon,show_focus,show_lyrics,auto_immersive,top_tabs,hover_open,moon_position,calendar_position,focus_position,auto_theme,clock12,date_style,clock_style}
+  let mut habits=[false;21];if let Ok(bits)=fs::read_to_string(dir.join("habits.txt")){for (i,b) in bits.bytes().take(21).enumerate(){habits[i]=b==b'1';}}Self{theme,todos,task_page:0,habits,edit:String::new(),editing:false,hit:Vec::new(),dir,maximized:false,restore:Rect::default(),desktop:false,desktop_restore:Rect::default(),control:false,control_anim:0.,control_start:None,control_tab:active_tab,hover_dock:None,hover_scale:0.,hover_top:None,top_hover_strength:0.,last_media:0,last_discord:0,focus_end:None,pet:0,status:"Local only  /  Ready".into(),last_minute:99,wallpaper_saved,show_week,show_right,hide_native,show_calendar,clock_position,music_position,week_position,show_dash,show_moon,show_focus,show_lyrics,auto_immersive,top_tabs,hover_open,moon_position,calendar_position,focus_position,auto_theme,clock12,date_style,clock_style}
  }
  fn save(&mut self){let _=fs::write(self.dir.join("desktop-options.txt"),format!("{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",self.show_week as u8,self.show_right as u8,self.hide_native as u8,self.show_calendar as u8,self.clock_position,self.music_position,self.week_position,self.show_dash as u8,self.show_moon as u8,self.show_focus as u8,self.show_lyrics as u8,self.auto_immersive as u8,self.top_tabs.iter().map(|b|if *b{'1'}else{'0'}).collect::<String>(),self.hover_open as u8,self.moon_position,self.calendar_position,self.focus_position,self.auto_theme as u8,self.clock12 as u8,self.date_style,self.clock_style));let bits:String=self.habits.iter().map(|b|if *b{'1'}else{'0'}).collect();let _=fs::write(self.dir.join("habits.txt"),bits);let tasks=self.todos.iter().map(|t|format!("{}\t{}\n",if t.done{"1"}else{"0"},t.text.replace(['\n','\r','\t']," "))).collect::<String>();if fs::write(self.dir.join("theme.txt"),self.theme.to_string()).is_err()||fs::write(self.dir.join("tasks.txt"),tasks).is_err(){self.status="Could not save settings".into()}}
- fn add(&mut self){let t=self.edit.trim();if !t.is_empty()&&self.todos.len()<8{self.todos.push(Todo{done:false,text:t.to_owned()});self.edit.clear();self.save()}else if self.todos.len()>=8{self.status="8 task slots full".into();}}
+ fn add(&mut self){let t=self.edit.trim();if !t.is_empty()&&self.todos.len()<8{self.todos.push(Todo{done:false,text:t.to_owned()});self.task_page=self.todos.len().saturating_sub(1)/4;self.edit.clear();self.hit.retain(|h|!matches!(h.action,Action::Toggle(_)|Action::Remove(_)|Action::TaskPage(_)));self.save()}else if self.todos.len()>=8{self.status="8 task slots full".into();}}
 }
+impl State { fn remove_task(&mut self,i:usize){if i>=self.todos.len(){return;}self.todos.remove(i);self.task_page=self.task_page.min(self.todos.len().saturating_sub(1)/4);self.hit.retain(|h|!matches!(h.action,Action::Toggle(_)|Action::Remove(_)|Action::TaskPage(_)));self.save();} }
 thread_local!{static STATE:RefCell<State>=RefCell::new(State::load());}
 fn rr(x:i32,y:i32,w:i32,h:i32)->Rect{Rect{left:x,top:y,right:x+w,bottom:y+h}}
 unsafe fn fill(dc:H,r:Rect,c:U,radius:i32){let brush=CreateSolidBrush(c);let ob=SelectObject(dc,brush);let op=SelectObject(dc,GetStockObject(8));if radius>0{RoundRect(dc,r.left,r.top,r.right,r.bottom,radius,radius);}else{Rectangle(dc,r.left,r.top,r.right,r.bottom);}SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(brush);}
@@ -182,8 +186,8 @@ unsafe fn execute(hwnd:H,a:Action){
  else {let p=dir.join("wallpaper.bmp");if make_wallpaper(&p,theme).is_ok(){let mut w=wide(&p.to_string_lossy());let applied=SystemParametersInfoW(20,0,w.as_mut_ptr() as *mut c_void,3)!=0;STATE.with(|c|c.borrow_mut().status=if applied{"Wallpaper applied".into()}else{"Wallpaper couldn't be applied".into()});}}}},
  Action::Restore=>{let dir=STATE.with(|c|c.borrow().dir.clone());if let Ok(original)=fs::read_to_string(dir.join("original-wallpaper.txt")){if original.len()<32768&&(original.is_empty()||local_image_path(std::path::Path::new(&original)))&&MessageBoxW(hwnd,wide("Restore your saved wallpaper?").as_ptr(),wide("Dota Desk").as_ptr(),0x21)==1{let mut name=wide(&original);let ok=SystemParametersInfoW(20,0,name.as_mut_ptr() as *mut c_void,3)!=0;STATE.with(|c|c.borrow_mut().status=if ok{"Original wallpaper restored".into()}else{"Restore failed".into()});}}else{STATE.with(|c|c.borrow_mut().status="No wallpaper has been saved yet".into());}},
  _=>STATE.with(|c|{let mut s=c.borrow_mut();match a{
-  Action::Habit(i)=>{if i<21{s.habits[i]=!s.habits[i];s.save();}},Action::ThemePrev=>{s.auto_theme=false;s.theme=(s.theme+13)%14;s.save();},Action::ThemeNext=>{s.auto_theme=false;s.theme=(s.theme+1)%14;s.save();},Action::Theme(i)=>{s.auto_theme=false;s.theme=i;s.save();},Action::Toggle(i)=>{if let Some(td)=s.todos.get_mut(i){td.done=!td.done;s.save();}},Action::Remove(i)=>{if i<s.todos.len(){s.todos.remove(i);s.save();}},Action::Edit=>{s.editing=true;},Action::Add=>s.add(),Action::Focus=>{s.focus_end=if s.focus_end.is_some(){None}else{Some(std::time::Instant::now()+std::time::Duration::from_secs(1500))};},Action::Feed=>{s.pet+=1;s.status=format!("Cat fed!  ♥  {}",s.pet);},_=>{}}})
- };SetFocus(hwnd);InvalidateRect(hwnd,null(),0);
+  Action::Habit(i)=>{if i<21{s.habits[i]=!s.habits[i];s.save();}},Action::ThemePrev=>{s.auto_theme=false;s.theme=(s.theme+13)%14;s.save();},Action::ThemeNext=>{s.auto_theme=false;s.theme=(s.theme+1)%14;s.save();},Action::Theme(i)=>{s.auto_theme=false;s.theme=i;s.save();},Action::Toggle(i)=>{if let Some(td)=s.todos.get_mut(i){td.done=!td.done;s.save();}},Action::Remove(i)=>{if i<s.todos.len(){s.remove_task(i);}},Action::TaskPage(page)=>{s.task_page=page.min(s.todos.len().saturating_sub(1)/4);s.hit.retain(|h|!matches!(h.action,Action::Toggle(_)|Action::Remove(_)|Action::TaskPage(_)));},Action::Edit=>{s.editing=true;},Action::Add=>s.add(),Action::Focus=>{s.focus_end=if s.focus_end.is_some(){None}else{Some(std::time::Instant::now()+std::time::Duration::from_secs(1500))};},Action::Feed=>{s.pet+=1;s.status=format!("Cat fed!  ♥  {}",s.pet);},_=>{}}})
+ };SetFocus(hwnd);InvalidateRect(hwnd,null(),0);if matches!(a,Action::Remove(_)|Action::TaskPage(_)){UpdateWindow(hwnd);}
 }
 
 
@@ -279,3 +283,27 @@ pub fn show_windows_notice(app:String,title:String,body:String,face:Option<Strin
 pub fn discord_notice_status(allowed:bool){discord_notice::status(allowed)}
 pub fn set_shell_options(dock:bool,notice:bool,integrated:bool){smooth_mode::set_shell_options(dock,notice,integrated)}
 pub fn sync_immersive(fullscreen:bool)->bool{smooth_mode::sync_immersive(fullscreen)} pub fn take_theme_palette()->Option<u32>{smooth_mode::take_palette()} pub fn fullscreen_overlay()->bool{!smooth_mode::auto()} pub fn immersed_now()->bool{smooth_mode::immersed()} pub fn notifications_ready()->bool{smooth_mode::notifications_ready()}
+
+#[cfg(test)]
+mod task_delete_tests {
+ use super::*;
+ #[test]
+ fn removes_exact_task_retains_order_and_persists(){
+  let dir=std::env::temp_dir().join(format!("dota-task-test-{}",std::process::id()));
+  fs::create_dir_all(&dir).unwrap();
+  fs::write(dir.join("tasks.txt"),"0\tOne\n1\tTwo\n0\tThree\n0\tFour\n1\tFive\n").unwrap();
+  let mut s=State::load_from(dir.clone());
+  s.task_page=1;
+  s.hit.push(Hit{rect:rr(0,0,10,10),action:Action::Remove(4)});
+  s.hit.push(Hit{rect:rr(0,0,10,10),action:Action::Toggle(3)});
+  s.remove_task(4);assert_eq!(s.task_page,0);assert!(s.hit.is_empty());
+  s.remove_task(1);s.remove_task(999);
+  let mut reload=State::load_from(dir.clone());
+  assert_eq!(reload.todos.iter().map(|t|(&*t.text,t.done)).collect::<Vec<_>>(),vec![("One",false),("Three",false),("Four",false)]);
+  while !reload.todos.is_empty(){reload.remove_task(0);}
+  assert!(State::load_from(dir.clone()).todos.is_empty());
+  reload.edit="After empty".into();reload.add();assert_eq!(State::load_from(dir.clone()).todos[0].text,"After empty");
+  for f in ["tasks.txt","theme.txt","desktop-options.txt","habits.txt"]{let _=fs::remove_file(dir.join(f));}
+  let _=fs::remove_dir(dir);
+ }
+}

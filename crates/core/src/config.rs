@@ -560,6 +560,8 @@ pub struct Bar {
     pub tray_arrow: bool,
     /// Put all visible notification icons behind one arrow without losing stored pins.
     pub tray_grouped: bool,
+    /// One-time DotaDesk 1.0.3 migration; respects all later changes.
+    pub tray_arrow_initialized: bool,
 }
 
 /// Where a screen differs from the others. What is not said here follows the settings for all of them.
@@ -788,7 +790,7 @@ impl Bar {
             *keys = keys.iter().map(|k| lasting(k)).filter(|k| seen.insert(k.clone())).collect();
         }
         self.tray_hidden.retain(|k| !self.tray_pins.contains(k));
-        if self.tray_grouped { self.place_tray(); }
+        // A deliberately removed tray island must stay removed.
         self.distance = if self.distance.is_finite() { self.distance.clamp(0.0, Bar::DISTANCE_MAX).round() } else { 8.0 };
         self.growth = if self.growth.is_finite() { self.growth.clamp(Bar::GROWTH_MIN, Bar::GROWTH_MAX) } else { 1.4 };
         self.recent = self.recent.min(Bar::RECENT_MAX);
@@ -1211,6 +1213,7 @@ impl Default for Bar {
             tray_hidden: vec![],
             tray_arrow: false,
             tray_grouped: false,
+            tray_arrow_initialized: false,
         }
     }
 }
@@ -1504,16 +1507,35 @@ impl Config {
     pub fn load(path: &Path) -> Config {
         let Some(t) = crate::store::read(path) else {
             let mut c = Config::default();
-            // New installations open every background icon from one arrow.
             c.bar.tray_arrow = true;
-            c.bar.set_tray_grouped(true);
+            c.bar.tray_arrow_initialized = true;
+            c.bar.place_tray();
             return c;
         };
-        if t.parse::<toml::Table>().is_err() {
+        let mut c = Config::parse(&t);
+        if let Ok(mut original) = t.parse::<toml::Table>() {
+            if !c.bar.tray_arrow_initialized {
+                // Enable the overflow caret once for older installations. Pins, hidden icons and
+                // optional grouping stay exactly as chosen; later disabling or removing the tray stays.
+                c.bar.tray_arrow = true;
+                c.bar.tray_arrow_initialized = true;
+                c.bar.place_tray();
+                // Write just the migration's fields so unrelated or future settings survive.
+                if let Ok(migrated) = toml::Table::try_from(&c.bar) {
+                    let bar = original.entry("bar").or_insert_with(|| toml::Value::Table(toml::Table::new()));
+                    if let Some(bar) = bar.as_table_mut() {
+                        for key in ["tray_arrow", "tray_arrow_initialized", "order", "left", "right"] {
+                            if let Some(v) = migrated.get(key) { bar.insert(key.into(), v.clone()); }
+                        }
+                        let _ = crate::store::write_atomic(path, original.to_string().as_bytes());
+                    }
+                }
+            }
+        } else {
             // A slip made by hand would otherwise be lost for good with the next change.
             let _ = std::fs::copy(path, path.with_extension("broken.toml"));
         }
-        Config::parse(&t)
+        c
     }
     /// What the settings file says.
     pub fn text(&self) -> std::io::Result<String> {
@@ -1757,8 +1779,36 @@ mod tests {
         let missing = std::env::temp_dir().join(format!("dotadesk-fresh-tray-{}.toml", std::process::id()));
         assert!(!missing.exists());
         let fresh = Config::load(&missing);
-        assert!(fresh.bar.tray_grouped && fresh.bar.shows_tray_arrow());
+        assert!(!fresh.bar.tray_grouped && fresh.bar.shows_tray_arrow());
         assert!(fresh.bar.zone(Island::Tray).is_some());
+    }
+    #[test]
+    fn tray_arrow_migrates_once_and_respects_user_choices() {
+        let path = std::env::temp_dir().join(format!("dotadesk-tray-arrow-migration-{}.toml", std::process::id()));
+        std::fs::write(&path, "[bar]\norder = ['status', 'pill', 'apps']\ntray_arrow = false\ntray_pins = ['app:chat:1']\ntray_hidden = ['app:hidden:2']\nfuture_key = 'keep'").unwrap();
+        let mut c = Config::load(&path);
+        assert!(c.bar.tray_arrow && c.bar.tray_arrow_initialized && !c.bar.tray_grouped);
+        assert!(c.bar.zone(Island::Tray).is_some());
+        assert_eq!(c.bar.tray_pins, ["app:chat:1"]);
+        assert_eq!(c.bar.tray_hidden, ["app:hidden:2"]);
+        let persisted = std::fs::read_to_string(&path).unwrap();
+        assert!(persisted.contains("future_key"));
+        assert_eq!(Config::load(&path), c);
+        c.bar.tray_arrow = false;
+        c.bar.put(Island::Tray, None);
+        c.save(&path).unwrap();
+        let mut saved = Config::load(&path);
+        assert!(!saved.bar.shows_tray_arrow() && saved.bar.zone(Island::Tray).is_none());
+        assert_eq!(saved.bar.tray_pins, c.bar.tray_pins);
+        saved.bar.set_tray_grouped(true);
+        saved.bar.put(Island::Tray, None);
+        saved.save(&path).unwrap();
+        assert_eq!(Config::load(&path), saved);
+        std::fs::write(&path, "[bar]\ntray_grouped = true\ntray_arrow = false\ntray_pins = ['app:chat:1']").unwrap();
+        let grouped = Config::load(&path);
+        assert!(grouped.bar.tray_grouped && grouped.bar.tray_arrow && grouped.bar.zone(Island::Tray).is_some());
+        assert_eq!(grouped.bar.tray_pins, ["app:chat:1"]);
+        std::fs::remove_file(&path).unwrap();
     }
     #[test]
     fn tray_pins_keep_their_order_and_their_place_on_the_bar() {

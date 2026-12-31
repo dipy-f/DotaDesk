@@ -400,6 +400,8 @@ pub enum Act {
     Update,
     ColorPicker,
     Quit,
+    /// Graceful restart of DotaDesk itself, never Windows.
+    RestartDotaDesk,
     RestartExplorer,
 }
 
