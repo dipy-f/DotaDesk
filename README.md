@@ -11,3 +11,7 @@ Download `DotaDesk-v1.0.0.zip` from [Releases](https://github.com/dipy-f/DotaDes
 DotaDesk includes and modifies Smooth, licensed GPL-3.0-only. Upstream copyright and attribution are retained; see [UPSTREAM-README.md](UPSTREAM-README.md) and [LICENSE](LICENSE). The corresponding source archive is also provided with each release. This is an independent derivative, not an official Smooth release. See BUILD-DOTADESK.txt for build instructions.
 
 Updates use signed manifests with an embedded public key; no private signing material is included. A new version is checked automatically and installation is user initiated.
+
+## Uninstall DotaDesk or Smooth
+
+Download [DotaDesk-Uninstaller.exe](https://github.com/dipy-f/DotaDesk/releases/download/v1.0.0/DotaDesk-Uninstaller.exe) and choose the exact installed or portable copies to remove. It restores the Windows taskbar and retains personal data. See [the uninstaller guide and source](tools/uninstaller/README.md).
