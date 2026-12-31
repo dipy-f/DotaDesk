@@ -4,6 +4,7 @@
 - Opens explicitly requested Start or Alt+Tab panels on the chosen screen while other screens remain hidden; closes back to the fullscreen game normally.
 - Windows-key combinations remain native while a fullscreen application is foreground, even if the game is not recognized.
 - Includes 1.0.4 tray drag, fast signed update checks and Restart DotaDesk.
+- Completed missing background-tray and update-status translations for all supported languages, including Arabic.
 
 **Updating:** Settings > About > Look for a new one > Update now. New users can download the ZIP or EXE. Legacy 1.0.0/1.0.1 standalone copies missing the channel need DotaDesk-Fix-Updates.exe once. If a keyboard physically locks Win in gaming mode, check its Win-lock switch; no desktop app can receive a key the keyboard never sends.
 

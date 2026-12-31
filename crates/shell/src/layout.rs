@@ -352,9 +352,12 @@ mod tests {
     fn tray_only_takes_space_for_visible_pins() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.tray_arrow = false; st.cfg.bar.tray_grouped = false; st.cfg.bar.tray_arrow_initialized = true;
         let original = islands(&st, &sh, &mut ctx, None);
         st.cfg.bar.toggle_tray_pin("app:chat:1");
-        assert_eq!(islands(&st, &sh, &mut ctx, None), original);
+        let control_only = islands(&st, &sh, &mut ctx, None);
+        assert_eq!(control_only.len(), original.len() + 1);
+        assert_eq!(control_only.iter().find(|(i, _)| *i == Island::Tray).unwrap().1.w, 42.0);
         let mut icon = smooth_platform::tray::Icon::default();
         icon.pin_key = "app:chat:1".into();
         icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
@@ -362,7 +365,7 @@ mod tests {
         let shown = islands(&st, &sh, &mut ctx, None);
         assert!(shown.iter().any(|(i, r)| *i == Island::Tray && r.w > 0.0));
         st.tray[0].hidden = true;
-        assert_eq!(islands(&st, &sh, &mut ctx, None), original);
+        assert_eq!(islands(&st, &sh, &mut ctx, None), control_only);
         st.tray[0].hidden = false;
         assert_eq!(islands(&st, &sh, &mut ctx, None), shown);
         // A program can give the same number to all of its icons, one window each: one pin shows them all.
@@ -389,7 +392,10 @@ mod tests {
         for i in 1..=30 {
             st.cfg.bar.toggle_tray_hidden(&format!("app:chat:{i}"));
         }
-        assert_eq!(islands(&st, &sh, &mut ctx, None), original);
+        assert!(bar::other_tray(&st, ctx).is_empty());
+        assert!(bar::size(&st, &sh, ctx, Island::Tray).0 > 0.0, "the explicitly enabled caret stays visible");
+        st.cfg.bar.tray_arrow = false;
+        assert_eq!(islands(&st, &sh, &mut ctx, None), control_only);
     }
 
     #[test]

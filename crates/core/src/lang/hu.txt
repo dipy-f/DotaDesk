@@ -948,3 +948,6 @@ km/h = km/h
 10 s = 10 mp
 20 s = 20 mp
 Auto = Auto
+All icons in one arrow = Minden ikon egy nyíl alatt
+Keep every visible background app together; remember your pins = Csoportosítsa a látható háttéralkalmazásokat, és őrizze meg a rögzített ikonokat
+Could not verify the latest version = A legújabb verzió nem ellenőrizhető

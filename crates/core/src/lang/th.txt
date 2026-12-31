@@ -952,3 +952,6 @@ km/h = กม./ชม.
 20 s = 20 วินาที
 Auto = อัตโนมัติ
 Every app = ทุกแอป
+All icons in one arrow = ไอคอนทั้งหมดในลูกศรเดียว
+Keep every visible background app together; remember your pins = รวมแอปเบื้องหลังที่มองเห็นและจดจำไอคอนที่ปักหมุด
+Could not verify the latest version = ไม่สามารถตรวจสอบเวอร์ชันล่าสุดได้

@@ -951,3 +951,6 @@ km/h = km/h
 10 s = 10 sn
 20 s = 20 sn
 Auto = Otomatik
+All icons in one arrow = Tüm simgeler tek ok altında
+Keep every visible background app together; remember your pins = Görünen arka plan uygulamalarını grupla ve sabitlenen simgeleri hatırla
+Could not verify the latest version = En son sürüm doğrulanamadı

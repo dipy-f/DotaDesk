@@ -951,3 +951,6 @@ km/h = χλμ/ώ
 20 s = 20 δ
 Auto = Αυτόματο
 Every app = Όλες οι εφαρμογές
+All icons in one arrow = Όλα τα εικονίδια σε ένα βέλος
+Keep every visible background app together; remember your pins = Ομαδοποίηση των ορατών εφαρμογών παρασκηνίου με διατήρηση των καρφιτσωμένων εικονιδίων
+Could not verify the latest version = Δεν ήταν δυνατή η επαλήθευση της τελευταίας έκδοσης

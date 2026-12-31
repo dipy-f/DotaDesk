@@ -950,3 +950,6 @@ km/h = km/h
 20 s = 20 dtk
 Auto = Auto
 Every app = Semua aplikasi
+All icons in one arrow = Semua ikon dalam satu panah
+Keep every visible background app together; remember your pins = Kelompokkan aplikasi latar belakang yang terlihat dan ingat ikon yang disematkan
+Could not verify the latest version = Versi terbaru tidak dapat diverifikasi

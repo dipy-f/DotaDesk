@@ -952,3 +952,6 @@ km/h = km/t
 20 s = 20 s
 Auto = Auto
 Every app = Alle apper
+All icons in one arrow = Alle ikoner under én pil
+Keep every visible background app together; remember your pins = Samle synlige bakgrunnsapper og husk festede ikoner
+Could not verify the latest version = Kunne ikke bekrefte den nyeste versjonen

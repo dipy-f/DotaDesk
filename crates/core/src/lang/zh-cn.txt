@@ -950,3 +950,6 @@ km/h = km/h
 10 s = 10 秒
 20 s = 20 秒
 Auto = 自动
+All icons in one arrow = 所有图标合并到一个箭头
+Keep every visible background app together; remember your pins = 将可见的后台应用归组并保留固定图标
+Could not verify the latest version = 无法验证最新版本

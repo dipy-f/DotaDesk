@@ -1440,6 +1440,8 @@ mod tests {
     fn every_setting_is_on_one_page_or_stays_when_all_start_over() {
         // What people have put together themselves, or what is not on a page at all.
         let stays = [
+            "bar.tray_arrow_initialized", // internal migration marker, not a user-facing setting
+            "alerts.discord_top", // controlled by DotaDesk Features, not this settings panel
             "general.name",
             "general.welcomed",
             "games.exes",

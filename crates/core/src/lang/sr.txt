@@ -954,3 +954,6 @@ km/h = km/h
 20 s = 20 s
 Auto = Auto
 Every app = Sve aplikacije
+All icons in one arrow = Све иконе под једном стрелицом
+Keep every visible background app together; remember your pins = Групиши видљиве позадинске апликације и сачувај закачене иконе
+Could not verify the latest version = Није могуће проверити најновију верзију

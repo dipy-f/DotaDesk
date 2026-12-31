@@ -952,3 +952,6 @@ km/h = km/h
 10 s = 10 giây
 20 s = 20 giây
 Auto = Tự động
+All icons in one arrow = Tất cả biểu tượng trong một mũi tên
+Keep every visible background app together; remember your pins = Nhóm các ứng dụng nền đang hiển thị và ghi nhớ biểu tượng đã ghim
+Could not verify the latest version = Không thể xác minh phiên bản mới nhất

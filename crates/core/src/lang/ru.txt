@@ -948,3 +948,6 @@ km/h = км/ч
 10 s = 10 с
 20 s = 20 с
 Auto = Авто
+All icons in one arrow = Все значки под одной стрелкой
+Keep every visible background app together; remember your pins = Сгруппировать видимые фоновые приложения и сохранить закреплённые значки
+Could not verify the latest version = Не удалось проверить последнюю версию

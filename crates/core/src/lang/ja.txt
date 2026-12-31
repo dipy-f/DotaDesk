@@ -950,3 +950,6 @@ km/h = km/h
 10 s = 10 秒
 20 s = 20 秒
 Auto = 自動
+All icons in one arrow = すべてのアイコンを一つの矢印に
+Keep every visible background app together; remember your pins = 表示されるバックグラウンドアプリをまとめ、ピン留めを保持する
+Could not verify the latest version = 最新バージョンを確認できませんでした

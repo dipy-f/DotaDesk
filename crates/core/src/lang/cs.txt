@@ -947,3 +947,6 @@ km/h = km/h
 10 s = 10 s
 20 s = 20 s
 Auto = Auto
+All icons in one arrow = Všechny ikony pod jednou šipkou
+Keep every visible background app together; remember your pins = Seskup viditelné aplikace na pozadí a zachovej připnuté ikony
+Could not verify the latest version = Nejnovější verzi se nepodařilo ověřit

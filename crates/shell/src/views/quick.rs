@@ -1037,7 +1037,8 @@ mod tests {
             let above = out.spots.iter().filter(|s| s.r.bottom() <= slider.y && s.r.w > 100.0).count();
             let below = out.spots.iter().filter(|s| s.r.y >= slider.bottom() && s.r.h == SMALL.1).count();
             let wide = Tile::ALL[..n].iter().filter(|t| t.wide()).count();
-            assert_eq!((above, below), (wide, n - wide));
+            assert_eq!((above, below), (wide, n - wide + 1));
+            assert_eq!(out.spots.iter().filter(|s| matches!(s.act, Act::RestartDotaDesk)).count(), 1);
         }
         // On a low screen they are in a list, and the row below stays in reach.
         let ctx = screen(420.0);

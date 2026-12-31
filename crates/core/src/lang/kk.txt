@@ -952,3 +952,6 @@ km/h = км/сағ
 20 s = 20 с
 Auto = Авто
 Every app = Әр қолданба
+All icons in one arrow = Барлық белгішелер бір көрсеткі астында
+Keep every visible background app together; remember your pins = Көрінетін фондық қолданбаларды топтап, бекітілген белгішелерді сақтау
+Could not verify the latest version = Соңғы нұсқаны тексеру мүмкін болмады

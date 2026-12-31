@@ -958,3 +958,4 @@ km/h = كم/س
 10 s = 10 ث
 20 s = 20 ث
 Auto = تلقائي
+Could not verify the latest version = تعذر التحقق من أحدث إصدار

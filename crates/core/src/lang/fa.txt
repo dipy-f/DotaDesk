@@ -956,3 +956,6 @@ km/h = km/h
 10 s = 10 ثانیه
 20 s = 20 ثانیه
 Auto = خودکار
+All icons in one arrow = همه نمادها زیر یک پیکان
+Keep every visible background app together; remember your pins = برنامه‌های پس‌زمینه قابل مشاهده را گروه‌بندی و نمادهای سنجاق‌شده را حفظ کن
+Could not verify the latest version = آخرین نسخه قابل تأیید نبود

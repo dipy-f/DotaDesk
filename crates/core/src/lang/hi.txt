@@ -947,3 +947,6 @@ km/h = किमी/घं
 20 s = 20 से
 Auto = स्वतः
 Every app = सभी ऐप्स
+All icons in one arrow = सभी आइकन एक तीर में
+Keep every visible background app together; remember your pins = दिखाई देने वाले बैकग्राउंड ऐप एक साथ रखें और पिन किए आइकन याद रखें
+Could not verify the latest version = नवीनतम संस्करण सत्यापित नहीं हो सका

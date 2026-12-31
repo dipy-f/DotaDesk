@@ -950,3 +950,6 @@ km/h = কিমি/ঘ
 20 s = 20 সে
 Auto = অটো
 Every app = প্রতিটি অ্যাপ
+All icons in one arrow = একটি তীরের নিচে সব আইকন
+Keep every visible background app together; remember your pins = পিন করা আইকন মনে রেখে সব দৃশ্যমান পটভূমির অ্যাপ একসঙ্গে রাখুন
+Could not verify the latest version = সর্বশেষ সংস্করণ যাচাই করা যায়নি

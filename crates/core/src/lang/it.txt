@@ -946,3 +946,6 @@ km/h = km/h
 10 s = 10 s
 20 s = 20 s
 Auto = Auto
+All icons in one arrow = Tutte le icone sotto una freccia
+Keep every visible background app together; remember your pins = Raggruppa le app visibili in background e conserva le icone bloccate
+Could not verify the latest version = Impossibile verificare la versione più recente
