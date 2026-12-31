@@ -338,6 +338,8 @@ pub struct App {
     // The world outside.
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
+    /// Last known screen of the active game, used only while its fullscreen window is temporarily obscured.
+    game_monitor: Option<isize>,
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
@@ -525,6 +527,7 @@ impl App {
             active: false,
             tray_menu: None,
             covered: vec![],
+            game_monitor: None,
             reached: vec![],
             revealed: None,
             game: false,
@@ -2073,7 +2076,7 @@ impl App {
         // A game that changes the resolution brings us here while it has the screen.
         let full = wins::fullscreen(wins::foreground());
         for m in self.monitors() {
-            let game = self.game && !dota_widgets::fullscreen_overlay() && taken(full.as_slice(), m.id);
+            let game = self.game && !dota_widgets::fullscreen_overlay() && covered_on(&self.covered, full, self.game_monitor, m.id);
             self.screens.push(Overlay::new(&self.gfx, &self.st, &m, !dota_widgets::fullscreen_overlay() && full == Some(m.id), game)?);
         }
         for s in &self.screens {
@@ -2515,6 +2518,7 @@ impl App {
         let front_is_shell_overlay = self.game && !front_is_game && wins::shell_overlay(front);
         let game = step_aside_game(self.st.cfg.games.step_aside, self.game, !covered.is_empty(), front_is_game, front_is_shell_overlay);
         let changed = game != self.game;
+        self.game_monitor = if game { wins::fullscreen(front).or_else(|| covered.first().copied()).or(self.game_monitor) } else { None };
         if changed {
             self.game = game;
             if game {
@@ -2555,14 +2559,23 @@ impl App {
     /// Show as much of the bar on each screen as is wanted there.
     pub fn aside(&mut self) {
         dota_widgets::set_shell_options(self.st.cfg.general.replace_taskbar, self.st.cfg.alerts.discord_top, !self.st.cfg.bar.reserve_space);
-        let was_immersed=dota_widgets::immersed_now(); let immersive = dota_widgets::sync_immersive(!self.covered.is_empty() || wins::fullscreen(wins::foreground()).is_some()); if was_immersed!=immersive{self.banners();}
+        let foreground_full = wins::fullscreen(wins::foreground());
+        let fallback = self.game_monitor.filter(|_| self.game);
+        let overlay = dota_widgets::fullscreen_overlay();
+        let manual = dota_widgets::manual_immersive();
+        // Desktop widgets use the primary work area; a game on another display must not hide them.
+        let primary = util::monitor_at(0, 0);
+        let was_immersed = dota_widgets::immersed_now();
+        let widget_immersive = dota_widgets::sync_immersive(covered_on(&self.covered, foreground_full, fallback, primary));
+        if was_immersed != widget_immersive { self.banners(); }
         let enabled = self.st.cfg.general.replace_taskbar || self.run.trial;
         self.leave_to_game();
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
+            let full = !overlay && covered_on(&self.covered, foreground_full, fallback, id);
             let requested = self.shown.panel.as_ref().is_some_and(|p| p.monitor == id && !self.soft && matches!(p.what, What::Start | What::Switcher));
-            // Immersion hides the idle desktop, never an explicitly requested keyboard panel.
-            if suppress_immersive_screen(immersive, enabled, requested) {
+            // Automatic hide is per monitor. Only the manual global shortcut hides every display.
+            if suppress_immersive_screen(manual || full, enabled, requested) {
                 if self.screens[n].side != Side::Gone {
                     let from = self.along(&self.screens[n]);
                     self.screens[n].step_aside(&self.st, self.motion, Side::Gone, from);
@@ -2572,7 +2585,6 @@ impl App {
                 win::visible(self.screens[n].show, false);
                 continue;
             }
-            let overlay = dota_widgets::fullscreen_overlay(); let full = !overlay && (if self.game { taken(&self.covered, id) } else { self.covered.contains(&id) });
             if self.screens[n].keep_off(&self.st, full) {
                 self.dirty |= topic::CLOCK;
             }
@@ -2759,7 +2771,8 @@ impl App {
         // A game can keep recentering the pointer until it loses foreground focus.
         let switcher = what == What::Switcher;
         // Wake the chosen screen before giving a requested Start/switcher keyboard focus.
-        if (what == What::Start || switcher) && dota_widgets::immersed_now() {
+        let immersive_here = dota_widgets::manual_immersive() || !dota_widgets::fullscreen_overlay() && covered_on(&self.covered, wins::fullscreen(wins::foreground()), self.game_monitor.filter(|_| self.game), monitor);
+        if (what == What::Start || switcher) && immersive_here {
             self.aside();
         }
         if !self.run.hands_off && (!switcher || self.game || wins::fullscreen(wins::foreground()).is_some() || win::cursor_confined()) {
@@ -2929,9 +2942,11 @@ impl App {
     /// On the screen of a game nothing of ours takes clicks, unless it was called there. The bar on another screen
     /// still does: a click that went through it would hit whatever is behind, and take the game's screen for nothing.
     fn leave_to_game(&self) {
+        let foreground_full = wins::fullscreen(wins::foreground());
+        let fallback = self.game_monitor.filter(|_| self.game);
         for s in &self.screens {
             let called = !self.soft && self.shown.panel.as_ref().is_some_and(|p| p.monitor == s.m.id);
-            s.vanish(!self.st.cfg.general.replace_taskbar && !self.run.trial || self.game && !dota_widgets::fullscreen_overlay() && !called && taken(&self.covered, s.m.id));
+            s.vanish(!self.st.cfg.general.replace_taskbar && !self.run.trial || self.game && !dota_widgets::fullscreen_overlay() && !called && covered_on(&self.covered, foreground_full, fallback, s.m.id));
         }
     }
     /// Return the keyboard to whoever had it, if it is still with us.
@@ -3807,9 +3822,10 @@ fn step_aside_game(enabled: bool, was_game: bool, covered: bool, front_is_game: 
     enabled && (covered && front_is_game || was_game && front_is_shell_overlay)
 }
 
-/// Does a game have this screen? One that is not seen on any may have them all.
-fn taken(covered: &[isize], screen: isize) -> bool {
-    covered.is_empty() || covered.contains(&screen)
+/// A fullscreen window affects only screens it actually covers. When its shell overlay is
+/// foreground and no fullscreen window is observable, retain the last known game screen only.
+fn covered_on(covered: &[isize], foreground: Option<isize>, fallback: Option<isize>, screen: isize) -> bool {
+    covered.contains(&screen) || foreground == Some(screen) || covered.is_empty() && foreground.is_none() && fallback == Some(screen)
 }
 
 /// Start the interface and stay in it until the end.
@@ -3901,8 +3917,11 @@ mod tests {
     }
     #[test]
     fn a_game_has_only_the_screens_it_covers() {
-        assert!(taken(&[1], 1) && !taken(&[1], 2));
-        assert!(taken(&[], 1) && taken(&[], 2));
+        assert!(covered_on(&[1], None, None, 1) && !covered_on(&[1], None, None, 2));
+        assert!(!covered_on(&[], None, None, 1) && !covered_on(&[], None, None, 2));
+        assert!(covered_on(&[], Some(2), Some(1), 2) && !covered_on(&[], Some(2), Some(1), 1));
+        assert!(covered_on(&[], None, Some(2), 2) && !covered_on(&[], None, Some(2), 1));
+        assert!(covered_on(&[1, 2], None, None, 1) && covered_on(&[1, 2], None, None, 2));
     }
     #[test]
     fn stale_levels_after_pause_are_ignored() {

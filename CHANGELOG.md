@@ -1,3 +1,13 @@
+## DotaDesk 1.0.6 - independent displays and floating dock
+
+- Automatic fullscreen Hide applies only to the monitor occupied by the fullscreen window. The other monitor's dock remains visible and interactive.
+- Fullscreen Overlay keeps the dock visible on the game monitor and the other displays; manual show/hide still applies globally.
+- Keeps the integrated-screen/floating-dock setting independent of fullscreen mode, with the appropriate reserved or full-height maximized window area.
+- The previous fullscreen Start-key fix and all signed-update protections remain.
+- Verified on two physical displays using a controlled right-hand fullscreen window: Hide left the other dock interactive; Overlay placed both the drawing and input surfaces above the fullscreen window in both reserved and floating modes. Maximized windows resized correctly between the reserved and full-height areas. 795 workspace tests passed.
+
+Update in Settings > About. The corresponding source archive and uninstaller are included.
+
 ## DotaDesk 1.0.5 - Full-screen Hide and Start menu fix
 
 - Fixes a conflict where the fullscreen Hide mode would hide the Start menu even after the Windows key opened it.

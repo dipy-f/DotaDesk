@@ -282,7 +282,7 @@ pub fn show_widget_settings(){tray::request_settings();}
 pub fn show_windows_notice(app:String,title:String,body:String,face:Option<String>,discord:bool,seconds:u32){discord_notice::enqueue(app,title,body,face,discord,seconds)}
 pub fn discord_notice_status(allowed:bool){discord_notice::status(allowed)}
 pub fn set_shell_options(dock:bool,notice:bool,integrated:bool){smooth_mode::set_shell_options(dock,notice,integrated)}
-pub fn sync_immersive(fullscreen:bool)->bool{smooth_mode::sync_immersive(fullscreen)} pub fn take_theme_palette()->Option<u32>{smooth_mode::take_palette()} pub fn fullscreen_overlay()->bool{!smooth_mode::auto()} pub fn immersed_now()->bool{smooth_mode::immersed()} pub fn notifications_ready()->bool{smooth_mode::notifications_ready()}
+pub fn sync_immersive(fullscreen:bool)->bool{smooth_mode::sync_immersive(fullscreen)} pub fn take_theme_palette()->Option<u32>{smooth_mode::take_palette()} pub fn fullscreen_overlay()->bool{!smooth_mode::auto()} pub fn immersed_now()->bool{smooth_mode::immersed()} pub fn manual_immersive()->bool{smooth_mode::manual()} pub fn notifications_ready()->bool{smooth_mode::notifications_ready()}
 
 #[cfg(test)]
 mod task_delete_tests {
