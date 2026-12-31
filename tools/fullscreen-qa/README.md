@@ -1,0 +1,5 @@
+# Borderless fullscreen regression test
+
+Development-only Windows test harness. Compile FullscreenCheck.cs using the .NET Framework C# compiler for x64 with references to System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, and WindowsBase.
+
+The test creates a temporary borderless fullscreen form on the leftmost monitor. It checks foreground ownership before sending a Windows-key tap, verifies the DotaDesk Start accessibility group and a visible DotaDesk visual window, then taps Win again and checks that the test window regains focus. It restores the original pointer position and closes only its own test form. Do not run while another person is using the keyboard. A foreground-ownership abort is inconclusive, not an application failure. It does not launch or interact with a real game, read Discord, or use a game-specific hook. English/Arabic Start labels are supported.

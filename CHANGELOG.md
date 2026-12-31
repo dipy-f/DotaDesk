@@ -7,6 +7,7 @@
 - Completed missing background-tray and update-status translations for all supported languages, including Arabic.
 - Preserves native Start when the DotaDesk taskbar is disabled. Localized Restart and corrected update messages to say DotaDesk.
 - Discord voice panel now clearly opens Discord rather than suggesting a hang-up action. Ending a call still requires Discord; the current read-only link does not authorize ending calls.
+- Windows live borderless-window regression: the previous 1.0.3 failed to show Start, while 1.0.5 opened Start on Win, closed it on a second Win, and returned foreground focus to the borderless window. This was a controlled simulation, not Fortnite itself.
 
 **Updating:** Settings > About > Look for a new one > Update now. New users can download the ZIP or EXE. Legacy 1.0.0/1.0.1 standalone copies missing the channel need DotaDesk-Fix-Updates.exe once. If a keyboard physically locks Win in gaming mode, check its Win-lock switch; no desktop app can receive a key the keyboard never sends.
 
