@@ -1,0 +1,13 @@
+# DotaDesk
+
+A Windows desktop customization app based on Smooth 0.7.1, extended with desktop widgets, six clock designs, wallpaper-aware theme selection, animated notifications, and signed update manifests.
+
+## Download
+
+Download `DotaDesk-v1.0.0.zip` from [Releases](https://github.com/dipy-f/DotaDesk/releases/latest). Extract it into a folder and run DotaDesk.exe. Keep DotaDesk.update-url.txt beside the executable for update checks. The first version is a release candidate; Windows may display a warning because the executable is not Authenticode-signed. Do not disable your security protections.
+
+## Source and license
+
+DotaDesk includes and modifies Smooth, licensed GPL-3.0-only. Upstream copyright and attribution are retained; see [UPSTREAM-README.md](UPSTREAM-README.md) and [LICENSE](LICENSE). The corresponding source archive is also provided with each release. This is an independent derivative, not an official Smooth release. See BUILD-DOTADESK.txt for build instructions.
+
+Updates use signed manifests with an embedded public key; no private signing material is included. A new version is checked automatically and installation is user initiated.

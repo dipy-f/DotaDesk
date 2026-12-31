@@ -1,0 +1,1 @@
+Private local derivative of Smooth 0.7.1 (GPL-3.0-only). Dota Desk widgets and full upstream shell are statically linked in the same Rust program. Original upstream notices and source retained. If distributed, provide corresponding source and license to recipients.
