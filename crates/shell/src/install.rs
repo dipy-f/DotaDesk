@@ -76,7 +76,7 @@ fn stop(file: &Path) -> Done {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(wrong(tr("Smooth is still running")))
+    Err(wrong(&tr("Smooth is still running").replace("Smooth", "DotaDesk")))
 }
 
 /// Whether this is the installed copy, and not one that runs from where it was downloaded to.
@@ -168,7 +168,7 @@ pub fn uninstall() -> Done {
     } else if ours {
         smooth_core::store::forget(&util::data_dir());
     }
-    ask(tr("Smooth has been removed."), MB_OK | MB_ICONINFORMATION);
+    ask(&tr("Smooth has been removed.").replace("Smooth", "DotaDesk"), MB_OK | MB_ICONINFORMATION);
     if exe() == to {
         // A running program cannot delete itself, so a command does it a moment later:
         // this one file, and its folder if nothing else is in it.

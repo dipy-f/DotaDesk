@@ -2259,7 +2259,7 @@ impl App {
         let win_only = !self.run.trial && (self.game || fullscreen) && g.win_key;
         keys::WIN_ONLY.store(win_only, Relaxed);
         keys::WIN.store(on && g.win_key && !fullscreen, Relaxed);
-        keys::THEIR_START.store(self.st.cfg.search.windows_start, Relaxed);
+        keys::THEIR_START.store(self.st.cfg.search.windows_start || !g.replace_taskbar, Relaxed);
         let alt_tab = !self.run.trial && g.alt_tab;
         keys::ALT_TAB.store(alt_tab, Relaxed);
         keys::SAME_APP.store(alt_tab && self.st.cfg.switcher.same_app, Relaxed);
@@ -3405,8 +3405,8 @@ impl App {
         self.after(Tick::Clean, 40_000);
         let own = own.to_string();
         match news {
-            Some(News::Updated) => self.say_update(&tr("Smooth is now {}").replace("{}", &own), tr("Click to see what is new")),
-            Some(News::Failed(v)) => self.say_update(&tr("Smooth {} did not start").replace("{}", &v), &tr("So this is {} again").replace("{}", &own)),
+            Some(News::Updated) => self.say_update(&tr("Smooth is now {}").replace("Smooth", "DotaDesk").replace("{}", &own), tr("Click to see what is new")),
+            Some(News::Failed(v)) => self.say_update(&tr("Smooth {} did not start").replace("Smooth", "DotaDesk").replace("{}", &v), &tr("So this is {} again").replace("{}", &own)),
             None => {}
         }
     }

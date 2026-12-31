@@ -5,6 +5,8 @@
 - Windows-key combinations remain native while a fullscreen application is foreground, even if the game is not recognized.
 - Includes 1.0.4 tray drag, fast signed update checks and Restart DotaDesk.
 - Completed missing background-tray and update-status translations for all supported languages, including Arabic.
+- Preserves native Start when the DotaDesk taskbar is disabled. Localized Restart and corrected update messages to say DotaDesk.
+- Discord voice panel now clearly opens Discord rather than suggesting a hang-up action. Ending a call still requires Discord; the current read-only link does not authorize ending calls.
 
 **Updating:** Settings > About > Look for a new one > Update now. New users can download the ZIP or EXE. Legacy 1.0.0/1.0.1 standalone copies missing the channel need DotaDesk-Fix-Updates.exe once. If a keyboard physically locks Win in gaming mode, check its Win-lock switch; no desktop app can receive a key the keyboard never sends.
 

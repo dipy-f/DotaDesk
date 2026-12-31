@@ -452,12 +452,12 @@ fn restart_action(update: &Update) -> Act {
 fn restart_tile(ui: &mut Ui, r: Rect) {
     let c = ui.c;
     let busy = ui.st.update.busy();
-    let label = "Restart DotaDesk";
+    let label = format!("{} DotaDesk", tr("Restart"));
     ui.plate(r, 15.0, c.card);
     ui.p.icon(g::REFRESH, rect(r.x, r.y + 8.0, r.w, 23.0), 17.0, if busy { c.dim } else { c.text });
-    ui.center("Restart", rect(r.x + 2.0, r.bottom() - 33.0, r.w - 4.0, 14.0), 10.8, 600, c.dim);
+    ui.center(tr("Restart"), rect(r.x + 2.0, r.bottom() - 33.0, r.w - 4.0, 14.0), 10.8, 600, c.dim);
     ui.center("DotaDesk", rect(r.x + 2.0, r.bottom() - 19.0, r.w - 4.0, 14.0), 10.8, 400, c.dim);
-    let s = ui.spot(r, label, 15.0, restart_action(&ui.st.update));
+    let s = ui.spot(r, &label, 15.0, restart_action(&ui.st.update));
     if busy {
         s.glow = None;
         s.detail = "Wait until the update finishes".into();
