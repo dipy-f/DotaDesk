@@ -1,0 +1,5 @@
+# DotaDesk Fix Updates
+
+For existing 1.0.0/1.0.1 users who downloaded only an EXE or whose official channel file was missing. Open DotaDesk-Fix-Updates.exe, choose the detected DotaDesk.exe, then click **Fix updates** and confirm. The tool installs only the official signed update channel beside the selected EXE, turns on the single automatic update setting in a normal DotaDesk config, and restarts the selected app. It creates local backups of modified files. No update executable is installed by the repair tool; DotaDesk continues to verify signed releases and asks you to click Update now. If DotaDesk was installed with a custom configuration directory, enable checks in Settings > About. The tool is unsigned and must not bypass Windows protections.
+
+Source is GPL-3.0-only. Build with Windows .NET Framework 4.x compiler: `csc /target:winexe /platform:anycpu /optimize+ /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:DotaDesk-Fix-Updates.exe FixUpdates.cs`. Run `DotaDesk-Fix-Updates.exe --self-test report.txt` for isolated text and backup tests.
