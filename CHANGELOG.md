@@ -1,3 +1,12 @@
+## Important maintenance update - DotaDesk 1.0.4
+
+- Improved the Windows key / Start menu over borderless full-screen games. The explicitly requested Start menu is raised and focus can be retried, while Win combinations remain native in games. Existing shortcut preferences are respected.
+- Drag a background app from the caret popup into the visible taskbar tray to pin it; drag a pinned item back into the open popup to unpin it.
+- Update checks now begin after five seconds and repeat every two minutes, including retrying unavailable channels, if automatic checks are enabled.
+- Includes the existing Restart DotaDesk tile, separate background caret and per-task deletion from 1.0.3.
+
+**Updating:** Settings > About > Look for a new one > Update now. First-generation standalone 1.0.0/1.0.1 copies missing the channel: run DotaDesk-Fix-Updates.exe once. No settings are deleted. New downloads: DotaDesk-v1.0.4.zip or DotaDesk.exe. The official update manifest is signed; the executables are not Authenticode-signed.
+
 # Changes
 
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for

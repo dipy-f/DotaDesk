@@ -635,6 +635,16 @@ pub fn release_cursor() {
     }
 }
 /// Take the keyboard.
+/// An explicit Win-key request should not disappear behind a fullscreen window.
+pub fn focus_requested(h: isize) {
+    focus(h);
+    unsafe {
+        if GetForegroundWindow() != hwnd(h) {
+            SwitchToThisWindow(hwnd(h), true);
+            let _ = SetFocus(Some(hwnd(h)));
+        }
+    }
+}
 pub fn focus(h: isize) {
     unsafe {
         smooth_platform::util::foreground(hwnd(h));

@@ -161,7 +161,7 @@ const CODE: Duration = Duration::from_secs(45);
 /// How long the pill of an upright bar lies there for what has just begun.
 const TOLD: Duration = Duration::from_millis(3500);
 /// How often to look for a new version, in milliseconds.
-const LOOK: u64 = 15 * 60_000;
+const LOOK: u64 = 2 * 60_000;
 
 const CONFIG: &str = "config.toml";
 const TODOS: &str = "todos.json";
@@ -1191,6 +1191,7 @@ impl App {
                 if !self.screens.iter().any(|s| s.input == h) {
                     return;
                 }
+                if !on && wins::foreground() == h { return; }
                 self.active = on;
                 if self.tray_menu.is_some() {
                     self.tray_foreground(false);
@@ -2253,10 +2254,10 @@ impl App {
     }
     fn take_keys(&self) {
         let g = &self.st.cfg.general;
-        let on = !self.run.trial && !self.game;
-        let win_only = !self.run.trial && self.game && g.win_key;
+        let full_overlay = dota_widgets::fullscreen_overlay() && wins::fullscreen(wins::foreground()).is_some(); let on = !self.run.trial && !self.game;
+        let win_only = !self.run.trial && (self.game || full_overlay) && g.win_key;
         keys::WIN_ONLY.store(win_only, Relaxed);
-        keys::WIN.store(on && g.win_key, Relaxed);
+        keys::WIN.store(on && g.win_key && !full_overlay, Relaxed);
         keys::THEIR_START.store(self.st.cfg.search.windows_start, Relaxed);
         let alt_tab = !self.run.trial && g.alt_tab;
         keys::ALT_TAB.store(alt_tab, Relaxed);
@@ -2538,7 +2539,7 @@ impl App {
                 self.after(Tick::Look, 400);
             }
         }
-        let moved = std::mem::replace(&mut self.covered, covered) != self.covered;
+        let moved = std::mem::replace(&mut self.covered, covered) != self.covered; let win_only = !self.run.trial && self.st.cfg.general.win_key && (self.game || dota_widgets::fullscreen_overlay() && wins::fullscreen(foreground).is_some()); if win_only != keys::WIN_ONLY.load(Relaxed) { self.take_keys(); }
         if self.game || changed || moved {
             self.leave_to_game();
         }
@@ -2750,7 +2751,7 @@ impl App {
                     if !self.screens.iter().any(|s| s.input == front) {
                         self.before = front;
                     }
-                    win::focus(h);
+                    if what == What::Start && (self.game || wins::fullscreen(front).is_some()) { if let Some(s) = self.screen(monitor) { win::raise(s.show); } win::raise(h); win::focus_requested(h); } else { win::focus(h); }
                 } else if self.before == 0 {
                     // The click that opened it brought us forward already.
                     self.before = self.st.active;
@@ -3381,7 +3382,7 @@ impl App {
             let _ = store::save(&crate::update::memory_file(), &self.memory);
         }
         // Whoever has just updated may ask at once what is new. Otherwise there is no hurry, and maybe no network yet.
-        self.after(Tick::Update, if news == Some(News::Updated) { 1000 } else { 40_000 });
+        self.after(Tick::Update, if news == Some(News::Updated) { 1000 } else { 5_000 });
         // By then the old copy has seen that this one is well.
         self.after(Tick::Clean, 40_000);
         let own = own.to_string();
@@ -3431,7 +3432,7 @@ impl App {
             Answer::Silence => {
                 u.release = None; u.looked = None;
                 u.stage = Stage::Failed("DotaDesk update channel is unavailable".into());
-                if self.st.cfg.general.updates { self.later(Tick::Update, 30 * 60_000); }
+                if self.st.cfg.general.updates { self.later(Tick::Update, LOOK); }
             }
         }
         self.dirty |= topic::UPDATE;

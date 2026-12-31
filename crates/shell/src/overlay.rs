@@ -59,13 +59,22 @@ pub struct Cargo {
     pub to: Option<Landing>,
 }
 
+/// Dropping a pinned icon anywhere within the compact background tray unpins it.
+/// Over an existing icon also retains the drag ordering; unrelated panels remain inert.
+fn tray_panel_drop(what: &What, over: Option<String>, pinned: bool) -> TrayDrop {
+    if let Some(key) = over { return TrayDrop::Among(key); }
+    if pinned && *what == What::Widget(Island::Tray) { TrayDrop::Out } else { TrayDrop::Keep }
+}
+
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     panel_owner(w).filter(|_| !floats(st, w))
 }
 /// Whether a panel that could grow out of an island opens beside the bar instead. Start can do so on its own.
 pub fn floats(st: &State, w: &What) -> bool {
-    panel_owner(w).is_some() && (st.cfg.bar.floats() || *w == What::Start && st.cfg.search.start_at != StartAt::Pill)
+    // The tray is a drag source and the visible tray island is its drop target.
+    // Never replace that island with its background-icon panel.
+    panel_owner(w).is_some() && (st.cfg.bar.floats() || *w == What::Widget(Island::Tray) || *w == What::Start && st.cfg.search.start_at != StartAt::Pill)
 }
 
 /// The island that normally expands, even when the panel is set to float.
@@ -1111,7 +1120,7 @@ impl Overlay {
         let panels = [&self.menu, &self.sheet, &self.pop].into_iter().flatten().chain(self.bar.iter().map(|b| &b.1).filter(|s| !matches!(s.what, What::Island(_))));
         if let Some(s) = panels.into_iter().find(|s| s.rect.contains(x, y)) {
             let over = s.page.out.spots.iter().find(|p| p.drag.is_some() && p.r.inset(-2.0, -2.0).offset(s.rect.x, s.rect.y).contains(x, y));
-            return over.and_then(|p| p.drag.clone()).map_or(TrayDrop::Keep, TrayDrop::Among);
+            return tray_panel_drop(&s.what, over.and_then(|p| p.drag.clone()), pinned);
         }
         let islands = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| b.1.rect);
         let Some(all) = islands.reduce(|a, r| rect(a.x.min(r.x), a.y.min(r.y), a.right().max(r.right()) - a.x.min(r.x), a.bottom().max(r.bottom()) - a.y.min(r.y))) else { return TrayDrop::Keep };
@@ -1597,6 +1606,34 @@ mod tests {
         // If the preview device is lost (`shown == false`), a refresh schedules recovery immediately.
         assert_eq!(plan_thumbs(&a, false, None, &[], t0 + Duration::from_secs(5), delay), ThumbPlan::Wait(t0 + Duration::from_secs(5) + delay));
         assert_eq!(plan_thumbs(&[], false, Some(t0 + delay), &a, t0, delay), ThumbPlan::Clear);
+    }
+    #[test]
+    fn tray_popup_leaves_pin_drop_target_visible_and_accepts_unpin() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        let popup = What::Widget(Island::Tray);
+        for edge in Edge::ALL.iter().copied() {
+            st.cfg.bar.edge = edge;
+            for floating in [false, true] {
+                st.cfg.bar.floating_panels = floating;
+                assert!(floats(&st, &popup));
+                assert_eq!(grows_from(&st, &popup), None);
+                assert_eq!(panel_owner(&popup), Some(Island::Tray));
+            }
+        }
+        assert_eq!(tray_panel_drop(&popup, None, true), TrayDrop::Out);
+        assert_eq!(tray_panel_drop(&popup, None, false), TrayDrop::Keep);
+        assert_eq!(tray_panel_drop(&popup, Some("other".into()), true), TrayDrop::Among("other".into()));
+        assert_eq!(tray_panel_drop(&What::Home, None, true), TrayDrop::Keep);
+        // The same commit path used on mouse release: grouped background icon becomes
+        // one separately visible pinned icon, and dragging it back restores the grid.
+        let mut bar = st.cfg.bar;
+        bar.set_tray_grouped(true);
+        let key = "app:chat:1".to_string();
+        crate::state::TrayDrag { key: key.clone(), pinned: false, to: TrayDrop::Pin(None) }.pins(&mut bar);
+        assert!(bar.tray_pins.contains(&key) && !bar.tray_grouped && bar.tray_arrow);
+        crate::state::TrayDrag { key: key.clone(), pinned: true, to: tray_panel_drop(&popup, None, true) }.pins(&mut bar);
+        assert!(!bar.tray_pins.contains(&key) && bar.tray_arrow);
     }
     #[test]
     fn floating_panels_leave_their_islands_in_place() {
