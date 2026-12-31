@@ -4,7 +4,7 @@ A Windows desktop customization app based on Smooth 0.7.1, extended with desktop
 
 ## Download
 
-Download `DotaDesk-v1.0.4.zip` from [Releases](https://github.com/dipy-f/DotaDesk/releases/latest). Extract it into a folder and run DotaDesk.exe. The official signed update channel is built into DotaDesk 1.0.2+, so a separate channel file is optional. The first version is a release candidate; Windows may display a warning because the executable is not Authenticode-signed. Do not disable your security protections.
+Download `DotaDesk-v1.0.5.zip` from [Releases](https://github.com/dipy-f/DotaDesk/releases/latest). Extract it into a folder and run DotaDesk.exe. The official signed update channel is built into DotaDesk 1.0.2+, so a separate channel file is optional. The first version is a release candidate; Windows may display a warning because the executable is not Authenticode-signed. Do not disable your security protections.
 
 ## Source and license
 

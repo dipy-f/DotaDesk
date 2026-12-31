@@ -2254,10 +2254,11 @@ impl App {
     }
     fn take_keys(&self) {
         let g = &self.st.cfg.general;
-        let full_overlay = dota_widgets::fullscreen_overlay() && wins::fullscreen(wins::foreground()).is_some(); let on = !self.run.trial && !self.game;
-        let win_only = !self.run.trial && (self.game || full_overlay) && g.win_key;
+        let fullscreen = wins::fullscreen(wins::foreground()).is_some();
+        let on = !self.run.trial && !self.game;
+        let win_only = !self.run.trial && (self.game || fullscreen) && g.win_key;
         keys::WIN_ONLY.store(win_only, Relaxed);
-        keys::WIN.store(on && g.win_key && !full_overlay, Relaxed);
+        keys::WIN.store(on && g.win_key && !fullscreen, Relaxed);
         keys::THEIR_START.store(self.st.cfg.search.windows_start, Relaxed);
         let alt_tab = !self.run.trial && g.alt_tab;
         keys::ALT_TAB.store(alt_tab, Relaxed);
@@ -2517,7 +2518,9 @@ impl App {
         if changed {
             self.game = game;
             if game {
-                self.close(false);
+                // A fullscreen transition can race a Win tap. Keep the panel requested from this game.
+                let requested = !self.soft && matches!(self.panel(), Some(What::Start | What::Switcher)) && self.before != 0 && self.before == front;
+                if !requested { self.close(false); }
                 self.take_keys();
             } else {
                 self.take_over();
@@ -2539,7 +2542,7 @@ impl App {
                 self.after(Tick::Look, 400);
             }
         }
-        let moved = std::mem::replace(&mut self.covered, covered) != self.covered; let win_only = !self.run.trial && self.st.cfg.general.win_key && (self.game || dota_widgets::fullscreen_overlay() && wins::fullscreen(foreground).is_some()); if win_only != keys::WIN_ONLY.load(Relaxed) { self.take_keys(); }
+        let moved = std::mem::replace(&mut self.covered, covered) != self.covered; let win_only = !self.run.trial && self.st.cfg.general.win_key && (self.game || wins::fullscreen(foreground).is_some()); if win_only != keys::WIN_ONLY.load(Relaxed) { self.take_keys(); }
         if self.game || changed || moved {
             self.leave_to_game();
         }
@@ -2553,11 +2556,22 @@ impl App {
     pub fn aside(&mut self) {
         dota_widgets::set_shell_options(self.st.cfg.general.replace_taskbar, self.st.cfg.alerts.discord_top, !self.st.cfg.bar.reserve_space);
         let was_immersed=dota_widgets::immersed_now(); let immersive = dota_widgets::sync_immersive(!self.covered.is_empty() || wins::fullscreen(wins::foreground()).is_some()); if was_immersed!=immersive{self.banners();}
-        let suppress = immersive || !self.st.cfg.general.replace_taskbar && !self.run.trial;
-        if suppress { for n in 0..self.screens.len() { if self.screens[n].side != Side::Gone { let from = self.along(&self.screens[n]); self.screens[n].step_aside(&self.st,self.motion,Side::Gone,from); self.dirty |= topic::CLOCK; } self.screens[n].vanish(true); win::visible(self.screens[n].show,false); } return; }
+        let enabled = self.st.cfg.general.replace_taskbar || self.run.trial;
         self.leave_to_game();
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
+            let requested = self.shown.panel.as_ref().is_some_and(|p| p.monitor == id && !self.soft && matches!(p.what, What::Start | What::Switcher));
+            // Immersion hides the idle desktop, never an explicitly requested keyboard panel.
+            if suppress_immersive_screen(immersive, enabled, requested) {
+                if self.screens[n].side != Side::Gone {
+                    let from = self.along(&self.screens[n]);
+                    self.screens[n].step_aside(&self.st, self.motion, Side::Gone, from);
+                    self.dirty |= topic::CLOCK;
+                }
+                self.screens[n].vanish(true);
+                win::visible(self.screens[n].show, false);
+                continue;
+            }
             let overlay = dota_widgets::fullscreen_overlay(); let full = !overlay && (if self.game { taken(&self.covered, id) } else { self.covered.contains(&id) });
             if self.screens[n].keep_off(&self.st, full) {
                 self.dirty |= topic::CLOCK;
@@ -2744,6 +2758,10 @@ impl App {
         self.dirty |= topic::VIEW;
         // A game can keep recentering the pointer until it loses foreground focus.
         let switcher = what == What::Switcher;
+        // Wake the chosen screen before giving a requested Start/switcher keyboard focus.
+        if (what == What::Start || switcher) && dota_widgets::immersed_now() {
+            self.aside();
+        }
         if !self.run.hands_off && (!switcher || self.game || wins::fullscreen(wins::foreground()).is_some() || win::cursor_confined()) {
             if let Some(h) = self.screen(monitor).map(|s| s.input) {
                 let front = wins::foreground();
@@ -3781,6 +3799,10 @@ impl App {
 /// While already stepped aside, keep hands off as long as a native Windows shell overlay (Start
 /// menu, Search, Task View) holds foreground focus so a second `Win` press closes the native menu
 /// instead of opening Smooth's bar and Start menu underneath it.
+fn suppress_immersive_screen(immersive: bool, enabled: bool, requested: bool) -> bool {
+    !enabled || immersive && !requested
+}
+
 fn step_aside_game(enabled: bool, was_game: bool, covered: bool, front_is_game: bool, front_is_shell_overlay: bool) -> bool {
     enabled && (covered && front_is_game || was_game && front_is_shell_overlay)
 }
@@ -3868,6 +3890,14 @@ mod tests {
         // Disabling the setting exits game mode immediately even while native Start is open.
         assert!(!step_aside_game(false, true, true, true, false));
         assert!(!step_aside_game(false, true, true, false, true));
+    }
+    #[test]
+    fn immersive_hide_still_allows_explicit_start_or_switcher() {
+        assert!(suppress_immersive_screen(true, true, false), "idle game stays hidden");
+        assert!(!suppress_immersive_screen(true, true, true), "requested panel must be visible");
+        assert!(suppress_immersive_screen(true, true, false), "other screens stay hidden");
+        assert!(suppress_immersive_screen(false, false, true), "disabled taskbar remains disabled");
+        assert!(!suppress_immersive_screen(false, true, false), "ordinary desktop stays visible");
     }
     #[test]
     fn a_game_has_only_the_screens_it_covers() {

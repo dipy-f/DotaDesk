@@ -1,3 +1,12 @@
+## DotaDesk 1.0.5 - Full-screen Hide and Start menu fix
+
+- Fixes a conflict where the fullscreen Hide mode would hide the Start menu even after the Windows key opened it.
+- Opens explicitly requested Start or Alt+Tab panels on the chosen screen while other screens remain hidden; closes back to the fullscreen game normally.
+- Windows-key combinations remain native while a fullscreen application is foreground, even if the game is not recognized.
+- Includes 1.0.4 tray drag, fast signed update checks and Restart DotaDesk.
+
+**Updating:** Settings > About > Look for a new one > Update now. New users can download the ZIP or EXE. Legacy 1.0.0/1.0.1 standalone copies missing the channel need DotaDesk-Fix-Updates.exe once. If a keyboard physically locks Win in gaming mode, check its Win-lock switch; no desktop app can receive a key the keyboard never sends.
+
 ## Important maintenance update - DotaDesk 1.0.4
 
 - Improved the Windows key / Start menu over borderless full-screen games. The explicitly requested Start menu is raised and focus can be retried, while Win combinations remain native in games. Existing shortcut preferences are respected.
