@@ -1,3 +1,32 @@
+# DotaDesk 1.0.7 Beta 1 — Windows 10 compatibility preview
+
+**Beta only.** Windows 10 22H2 compatibility is not yet confirmed on a real Windows 10 system. The stable update channel remains 1.0.6.
+
+## Why this beta
+- Prevent dock islands from repeatedly regrouping during downloads such as Steam.
+- Improve the Windows 10 compatibility path while retaining Windows 11 behavior.
+- Make VPN setup and controls clear, without bundling credentials or a fake VPN service.
+
+## Changes
+- Fixed unstable disk/network meter spacing; readings update within reserved widths.
+- Kept Windows VPN profiles, added an optional route to the official Proton VPN app and OpenVPN GUI controls for already imported provider profiles.
+- The VPN provider supplies encryption, authentication and servers: DotaDesk is not a provider. No VPN is installed/connected automatically; no credentials or profile contents are read. OpenVPN Status opens the provider window.
+- Guarded Windows 11-only backdrop attributes and retained the Windows 10 fallback. Improved low-load visual stability.
+
+## Test status
+798 workspace tests passed, 0 failed; 8 hardware-specific tests intentionally skipped. Six offscreen renders on Windows 11 build 26300 passed: VPN empty, sample OpenVPN profiles, and About in English and Arabic. The download-meter regression failed before the fix and passed after it. Windows 10 22H2 and a live VPN tunnel remain untested.
+
+## Test on Windows 10 22H2
+1. Extract into a separate folder. If either DotaDesk or Smooth is already running, quit that copy first.
+2. From PowerShell in the extracted folder, run `./DotaDesk.exe --try` first (keeps the native taskbar and shortcuts).
+3. If it renders correctly, quit the trial and run DotaDesk normally to test Start, tray, fullscreen, widgets and download meters. To restore the taskbar use `./DotaDesk.exe --quit` then `./DotaDesk.exe --restore`.
+4. VPN needs a real provider configured by the tester: use Windows profiles, the official provider app or an imported official OpenVPN GUI profile. Do not disable antivirus or firewall, and never share configuration keys or login credentials.
+5. Report Windows build number, what worked and a cropped screenshot of any error. No full desktop or credentials needed.
+
+## العربية
+هذه بيتا منفصلة وليست تحديثاً تلقائياً. الهدف: ثبات الدوك مع تنزيل Steam، دعم تجريبي لـWindows 10، وتحكم VPN حقيقي عبر مزود يختاره المستخدم. لم يثبت اتصال VPN فعلي أو تشغيل ويندوز 10 بعد؛ نحتاج تجربة الجهاز قبل الإصدار المستقر.
+
+
 ## DotaDesk 1.0.6 - independent displays and floating dock
 
 - Automatic fullscreen Hide applies only to the monitor occupied by the fullscreen window. The other monitor's dock remains visible and interactive.

@@ -1,5 +1,4 @@
-DotaDesk 1.0.3 — release candidate based on Smooth 0.7.1 (GPL-3.0-only).
-Build from this directory with Rust 1.90+ and a Windows Rust toolchain:
-  cargo build --profile fast --locked -p smooth-shell
-The tested Windows x64 build was built with the GNU toolchain and stripped afterward.
-Dependencies are pinned in Cargo.lock. The embedded RSA public key verifies DotaDesk updates; no private signing key is provided or needed for building this source. Forks may choose their own key and release channel.
+DotaDesk 1.0.7 Beta 1, based on Smooth 0.7.1 (GPL-3.0-only).
+Windows Rust toolchain 1.90+. For beta UI marker in PowerShell: $env:DOTA_BETA='1'
+cargo build --profile fast --locked -p smooth-shell
+Build source contains the update public key, not the private signing material.

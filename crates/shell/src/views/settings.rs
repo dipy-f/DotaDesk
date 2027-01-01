@@ -1369,7 +1369,7 @@ fn about(l: &mut List) {
     let cfg = &st.cfg;
     l.section(smooth_core::APP);
     let u = &st.update;
-    let title = format!("{} {}", tr("Version"), Version::own());
+    let title = format!("{} {}{}", tr("Version"), Version::own(), if option_env!("DOTA_BETA").is_some() { " (Beta)" } else { "" });
     let last = || u.looked.map_or(String::new(), |t| tr("looked at {}").replace("{}", &st.clock(minutes(t))));
     match (&u.stage, u.newer()) {
         (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),

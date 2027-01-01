@@ -1,3 +1,5 @@
+> **1.0.7 Beta 1**: separate Windows 10 compatibility preview. Stable 1.0.6 remains the default. Read the beta release notes before testing.
+
 # DotaDesk
 
 A Windows desktop customization app based on Smooth 0.7.1, extended with desktop widgets, six clock designs, wallpaper-aware theme selection, animated notifications, and signed update manifests.

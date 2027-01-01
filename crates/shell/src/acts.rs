@@ -540,6 +540,15 @@ impl App {
             Act::Vpn(name, on) => {
                 let _ = self.to.net.send(net::Cmd::Vpn(name, on));
             }
+            Act::ProtonVpn => {
+                util::thread("open VPN", || { let _ = smooth_platform::vpn::open_proton(); });
+            }
+            Act::OpenVpn(name, action) => {
+                util::thread("OpenVPN", move || {
+                    // The provider itself authenticates, connects, and displays real status.
+                    let _ = smooth_platform::vpn::openvpn(&name, action);
+                });
+            }
             Act::Night(on) => {
                 self.st.night = Some(on);
                 // Windows may miss one of two changes made at the same time.

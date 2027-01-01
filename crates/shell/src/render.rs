@@ -436,8 +436,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.net.dialing = (name == "vpn-asked").then(|| ("Home".into(), true));
             What::Quick(Quick::Vpn)
         }
-        "vpn-none" => {
+        "vpn-none" | "vpn-openvpn" => {
             st.net.vpns.clear();
+            if name == "vpn-openvpn" {
+                st.net.openvpn_profiles = vec!["Example Free VPN.ovpn".into(), "Example Office.ovpn".into()];
+            }
             What::Quick(Quick::Vpn)
         }
         "sound" => What::Quick(Quick::Sound),

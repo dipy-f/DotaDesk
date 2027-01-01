@@ -58,6 +58,7 @@ pub struct Net {
     pub vpns: Vec<Vpn>,
     /// The one that is being connected, or let go.
     pub dialing: Option<(String, bool)>,
+    pub openvpn_profiles: Vec<String>,
     pub networks: Vec<Wifi>,
     pub scanning: bool,
     /// Windows wants the location permission before it lists networks.
@@ -547,6 +548,7 @@ pub fn start(post: Post<Net>, changed: Post<()>) -> Sender<Cmd> {
         let mut watch = Watch::default();
         let mut watchers: Vec<DeviceWatcher> = vec![];
         let mut net = Net::default();
+        let mut last_openvpn_read: Option<Instant> = None;
         let mut seen = Seen::default();
         let mut pending: Option<Scan> = None;
         let mut last = None;
@@ -687,6 +689,10 @@ pub fn start(post: Post<Net>, changed: Post<()>) -> Sender<Cmd> {
             }
             if watch.vpn {
                 net.vpns = vpn::list();
+                if last_openvpn_read.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(5)) {
+                    net.openvpn_profiles = vpn::openvpn_profiles();
+                    last_openvpn_read = Some(Instant::now());
+                }
             }
             if net.wifi != Some(true) {
                 pending = None;

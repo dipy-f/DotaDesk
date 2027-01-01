@@ -347,6 +347,8 @@ pub enum Act {
     Hotspot(bool),
     /// Connect a VPN, or let it go.
     Vpn(String, bool),
+    ProtonVpn,
+    OpenVpn(String, os::vpn::OpenVpnAction),
     Night(bool),
     /// Windows and the apps, not our own theme.
     AllDark(bool),

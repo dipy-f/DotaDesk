@@ -233,7 +233,7 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
             PAD * 2.0 + tiles_height(tiles(st, true).len(), WIDE) + sliders * 48.0 + small_height(st) + drives_height(st) + foot_height(st)
         }
         Quick::Wifi | Quick::Bluetooth => 440.0,
-        Quick::Vpn => (PAD * 2.0 + 48.0 + (st.net.vpns.len() as f32 * 48.0).max(150.0) + 46.0).min(440.0),
+        Quick::Vpn => (PAD * 2.0 + 48.0 + (st.net.vpns.len() as f32 * 48.0 + st.net.openvpn_profiles.len() as f32 * 76.0).max(100.0) + 46.0 + 94.0).min(520.0),
         Quick::Tray => (PAD * 2.0 + 48.0 + 50.0 + every_tray(st).len().max(1) as f32 * 46.0).min(500.0),
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)).min(620.0),
         Quick::Power => {
@@ -273,11 +273,18 @@ pub fn draw(ui: &mut Ui, q: Quick) {
             head(ui, &mut a, "VPN", None);
             ui.button(a.cut_bottom(36.0), Some(g::SETTINGS), tr("Windows settings"), Kind::Normal, page(Tile::Vpn));
             a.cut_bottom(10.0);
+            let mut p = a.cut_bottom(84.0);
+            ui.text("Proton VPN Free", p.cut_top(22.0), 13.0, 600, ui.c.text);
+            ui.button(p.cut_top(30.0), Some(g::VPN), tr("Open"), Kind::Normal, Act::ProtonVpn);
+            p.cut_top(2.0);
+            ui.button(p.cut_top(30.0), Some(g::SETTINGS), "OpenVPN", Kind::Normal, Act::Url(vpn::OPENVPN_GUIDE.into()));
+            a.cut_bottom(10.0);
             let n = ui.st.net.vpns.len();
-            if n == 0 {
+            let profiles = ui.st.net.openvpn_profiles.len();
+            if n == 0 && profiles == 0 {
                 ui.empty(a, g::VPN, tr("No VPN is set up"), "");
             } else {
-                ui.out.body = Some((a, n as f32 * 48.0));
+                ui.out.body = Some((a, n as f32 * 48.0 + profiles as f32 * 76.0));
             }
         }
         Quick::Sound => {
@@ -403,6 +410,7 @@ fn wide_tile(ui: &mut Ui, r: Rect, t: Tile) {
             let on = n.vpns.iter().find(|v| v.connected);
             let sub = match &n.dialing {
                 Some((_, connect)) => under_way(*connect),
+                None if n.vpns.is_empty() && n.openvpn_profiles.is_empty() => tr("No VPN is set up"),
                 None => on.map_or(tr("Not connected"), |v| &v.name),
             };
             wide(ui, r, t, g::VPN, "VPN", sub, on.is_some(), dial(st), Some(open(Quick::Vpn)));
@@ -684,7 +692,7 @@ fn dial(st: &State) -> Act {
         _ if st.net.dialing.is_some() => Act::Open(What::Quick(Quick::Vpn)),
         (Some(v), _) => Act::Vpn(v.name.clone(), false),
         (_, [v]) => Act::Vpn(v.name.clone(), true),
-        (_, []) => page(Tile::Vpn),
+        (_, []) => Act::Open(What::Quick(Quick::Vpn)),
         _ => Act::Open(What::Quick(Quick::Vpn)),
     }
 }
@@ -852,6 +860,16 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     _ => (if v.connected { tr("Connected") } else { tr("Not connected") }, Some(Act::Vpn(v.name.clone(), !v.connected))),
                 };
                 line(ui, r, (Tile::Vpn, g::VPN), &v.name, (sub, c.dim), v.connected, None, act);
+            }
+            for name in &st.net.openvpn_profiles {
+                use vpn::OpenVpnAction as A;
+                let mut row = a.cut_top(76.0).inset(8.0, 3.0);
+                ui.text(name, row.cut_top(26.0), 12.5, 600, c.text);
+                let buttons = row.cut_top(34.0).columns(3, 5.0);
+                let labels = [(tr("Connect"), A::Connect), (tr("Disconnect"), A::Disconnect), (tr("Open"), A::Status)];
+                for (rect, (label, action)) in buttons.into_iter().zip(labels) {
+                    ui.button(rect, None, label, Kind::Normal, Act::OpenVpn(name.clone(), action));
+                }
             }
         }
         Quick::Sound => {

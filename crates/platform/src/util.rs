@@ -134,7 +134,19 @@ pub fn build() -> u32 {
 }
 /// Whether glass can show the windows behind it. Windows 10 needs a call without documentation for that, see `see_behind`.
 pub fn live_glass() -> bool {
-    win11() || build() >= 19041 && !BLIND.load(Ordering::Relaxed)
+    live_glass_for_build(build(), BLIND.load(Ordering::Relaxed))
+}
+/// Windows 11 has a documented host backdrop; older builds need the guarded fallback.
+fn live_glass_for_build(build: u32, blind: bool) -> bool {
+    build >= 22000 || (build >= 19041 && !blind)
+}
+#[cfg(test)]
+#[test]
+fn glass_compatibility_for_windows_10_and_11() {
+    assert!(!live_glass_for_build(18363, false));
+    assert!(live_glass_for_build(19045, false));
+    assert!(!live_glass_for_build(19045, true));
+    assert!(live_glass_for_build(22000, true));
 }
 /// Set when that call has failed.
 static BLIND: AtomicBool = AtomicBool::new(false);
@@ -157,8 +169,8 @@ pub fn see_behind(h: isize) -> bool {
     // WCA_ACCENT_POLICY and ACCENT_ENABLE_HOSTBACKDROP.
     let mut accent = Accent { state: 5, flags: 0, colour: 0, animation: 0 };
     let mut what = Attribute { which: 19, data: &mut accent, size: size_of::<Accent>() };
-    let ok = !win11()
-        && live_glass()
+    if win11() { return false; } // Windows 11 uses the documented DWM attribute instead.
+    let ok = live_glass()
         && unsafe {
             let set = GetModuleHandleW(w!("user32.dll")).ok().and_then(|m| GetProcAddress(m, s!("SetWindowCompositionAttribute")));
             set.is_some_and(|f| std::mem::transmute::<unsafe extern "system" fn() -> isize, Set>(f)(hwnd(h), &mut what).as_bool())

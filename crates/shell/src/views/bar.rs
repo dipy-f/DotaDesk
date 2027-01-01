@@ -331,6 +331,26 @@ fn wide_speed(bar: &Bar) -> String {
     speed(bar, if bar.bits { 11.1e6 } else { 93.1e6 })
 }
 
+
+/// Reserve a fixed width for the range a disk can report, not the current free space.
+/// Otherwise downloading can make entire islands disappear and reappear at a fit boundary.
+fn wide_disk(f: &Flow, total: u64, size: f32, weight: u16) -> String {
+    let samples = [0, total, 999_999, 99_800_000, 999_999_999, 99_800_000_000,
+        999_999_999_999, 99_800_000_000_000];
+    samples.into_iter().filter(|v| *v <= total).map(bytes)
+        .max_by(|a, b| f.wide(a, size, weight).total_cmp(&f.wide(b, size, weight)))
+        .unwrap_or_else(|| bytes(0))
+}
+
+/// Keep the speed slot steady at unit boundaries (Kbps/Mbps/Gbps and KB/MB/GB).
+fn wide_network(f: &Flow, bar: &Bar, size: f32, weight: u16) -> String {
+    let rates = [0.0, 124_999.0, 999_999.0, 124_999_999.0, 999_999_999.0,
+        12_499_999_999.0, 999_999_999_999.0];
+    std::iter::once(wide_speed(bar)).chain(rates.into_iter().map(|v| speed(bar, v)))
+        .max_by(|a, b| f.wide(a, size, weight).total_cmp(&f.wide(b, size, weight)))
+        .unwrap_or_else(|| wide_speed(bar))
+}
+
 /// Stands for the graphics card, for which the font has no sign.
 const CARD: char = '\0';
 fn sign(ui: &Ui, glyph: char, r: Rect, size: f32, col: Color) {
@@ -777,12 +797,16 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             let d = disk(st).unwrap_or_default();
             let v = if d.total > 0 { 1.0 - part(d.free, d.total) } else { 0.0 };
             match st.cfg.bar.disk {
-                DiskShows::Free if form != Meters::Full => short(f, form, g::DISK, v, &bytes(d.free), ""),
+                DiskShows::Free if form != Meters::Full => {
+                    let like = wide_disk(f, d.total, 13.0, 600);
+                    short(f, form, g::DISK, v, &bytes(d.free), &like);
+                },
                 DiskShows::Activity if form != Meters::Full => short(f, form, g::DISK, d.busy, &percent(d.busy), &percent(1.0)),
                 DiskShows::Free => {
                     gauge(f, v, g::DISK);
                     f.gap(8.0);
-                    f.text(&bytes(d.free), 13.0, 600, c.text);
+                    let like = wide_disk(f, d.total, 13.0, 600);
+                    f.sized(&bytes(d.free), &like, 13.0, 600, c.text);
                     f.gap(5.0);
                     f.text(tr("free"), 12.5, 400, c.dim);
                 }
@@ -811,7 +835,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         // One above the other, and the one that comes in at the bottom.
         Island::Network if form != Meters::Full => {
             let lines = [('↑', st.stats.up, -14.5), ('↓', st.stats.down, 0.5)].map(|(way, v, y)| (way.to_string(), speed(&st.cfg.bar, v), y));
-            let w = lines.iter().map(|l| f.wide(&l.1, 11.5, 400)).fold(f.wide(&wide_speed(&st.cfg.bar), 11.5, 400), f32::max).ceil() + 1.0;
+            let like = wide_network(f, &st.cfg.bar, 11.5, 400);
+            let w = lines.iter().map(|l| f.wide(&l.1, 11.5, 400)).fold(f.wide(&like, 11.5, 400), f32::max).ceil() + 1.0;
             f.add(13.0 + w, |ui, r| {
                 for (way, v, y) in &lines {
                     let l = rect(r.x, r.cy() + y, r.w, 14.0);
@@ -824,7 +849,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             for (glyph, v) in [('↓', st.stats.down), ('↑', st.stats.up)] {
                 f.text(&glyph.to_string(), 13.0, 600, c.accent);
                 f.gap(4.0);
-                f.sized(&speed(&st.cfg.bar, v), &wide_speed(&st.cfg.bar), 12.5, 400, c.text);
+                let like = wide_network(f, &st.cfg.bar, 12.5, 400);
+                f.sized(&speed(&st.cfg.bar, v), &like, 12.5, 400, c.text);
                 f.gap(if glyph == '↓' { 8.0 } else { 0.0 });
             }
         }
@@ -1801,6 +1827,33 @@ mod tests {
         assert_eq!([false, true].map(|bits| super::wide_speed(&Bar { bits, ..Default::default() })), ["88.8 MB/s", "88.8 Mbps"]);
     }
 
+    #[test]
+    fn downloading_does_not_resize_disk_or_network_islands() {
+        use super::*;
+        let sh = smooth_compose::Gfx::fonts().unwrap();
+        let mut st = State::new(Default::default(), plain());
+        st.cfg.bar.disk = DiskShows::Free;
+        st.stats.disks = vec![Disk { letter: 'D', free: 4 << 30, total: 500 << 30, ..Default::default() }];
+        let ctx = Ctx { apps: 0, monitor: 1, w: 1920.0, h: 1080.0 };
+        for form in [Meters::Full, Meters::Compact, Meters::Number] {
+            st.cfg.bar.meters = form;
+            for bits in [false, true] {
+                st.cfg.bar.bits = bits;
+                st.stats.disks[0].free = 4 << 30;
+                st.stats.down = 0.0;
+                st.stats.up = 0.0;
+                let disk_width = size(&st, &sh, ctx, Island::Disk);
+                let network_width = size(&st, &sh, ctx, Island::Network);
+                for (free, rate) in [(599_999, 0.0), (12 << 30, 75_000.0), (98_765_432_100, 125_000_000.0), (499 << 30, 999_999_999.0), (203 << 30, 1_250_000_000.0)] {
+                    st.stats.disks[0].free = free;
+                    st.stats.down = rate;
+                    st.stats.up = rate / 8.0;
+                    assert_eq!(size(&st, &sh, ctx, Island::Disk), disk_width, "disk layout moved while downloading");
+                    assert_eq!(size(&st, &sh, ctx, Island::Network), network_width, "network layout moved while downloading");
+                }
+            }
+        }
+    }
     #[test]
     fn the_recycle_bin_stays_when_the_apps_are_many() {
         use super::*;
