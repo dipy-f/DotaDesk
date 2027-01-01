@@ -1,4 +1,4 @@
-DotaDesk 1.0.7 Beta 1, based on Smooth 0.7.1 (GPL-3.0-only).
+DotaDesk 1.0.8 Beta 2, based on Smooth 0.7.1 (GPL-3.0-only).
 Windows Rust toolchain 1.90+. For beta UI marker in PowerShell: $env:DOTA_BETA='1'
 cargo build --profile fast --locked -p smooth-shell
 Build source contains the update public key, not the private signing material.

@@ -67,9 +67,19 @@ fn shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\DotaDesk.lnk")
 }
 
+/// Do not proceed with installation until the old UI process has ended.
+fn wait_for_quit(pid: Option<u32>, wait: impl FnOnce(u32, Duration) -> bool) -> bool {
+    pid.is_none_or(|pid| wait(pid, Duration::from_secs(10)))
+}
+
 /// Ask the running copy to leave, and wait until its file is free.
 fn stop(file: &Path) -> Done {
-    call(Call::Quit);
+    // Quit is asynchronous: the portable copy may still own the instance mutex
+    // even when the destination executable does not exist. Wait for its process
+    // to exit before the installed copy is allowed to start.
+    if !wait_for_quit(call(Call::Quit), crate::guard::ended) {
+        return Err(wrong(&tr("Smooth is still running").replace("Smooth", "DotaDesk")));
+    }
     for _ in 0..60 {
         if !file.exists() || std::fs::OpenOptions::new().write(true).open(file).is_ok() {
             return Ok(());
@@ -333,7 +343,19 @@ pub fn claude_line() {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy, starts};
+    use super::{copy, starts, wait_for_quit};
+    use std::time::Duration;
+
+    #[test]
+    fn installing_waits_for_the_portable_copy_even_on_first_install() {
+        assert!(wait_for_quit(None, |_, _| panic!("no running copy")));
+        assert!(wait_for_quit(Some(42), |pid, limit| {
+            assert_eq!(pid, 42);
+            assert_eq!(limit, Duration::from_secs(10));
+            true
+        }));
+        assert!(!wait_for_quit(Some(42), |_, _| false), "must not copy or start on a timeout");
+    }
     use std::path::Path;
 
     #[test]

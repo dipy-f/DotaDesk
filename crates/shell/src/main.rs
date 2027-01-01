@@ -115,6 +115,8 @@ fn run(trial: bool) {
             install::mend_autostart();
         }
     }
+    // Create the diagnostic directory before any UI or graphics initialization.
+    let _ = std::fs::create_dir_all(util::data_dir());
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| {
         let text = format!("{} {}\n{p}\n{}\n", smooth_core::APP, env!("CARGO_PKG_VERSION"), std::backtrace::Backtrace::force_capture());
@@ -124,6 +126,8 @@ fn run(trial: bool) {
     }));
     if !trial && !how.hands_off { dota_widgets::launch_embedded(|| { let _ = win::call(win::Call::Show); }, || { let _ = win::call(win::Call::Quit); }, || {let _=win::call(win::Call::Refresh);}, || {let _=win::call(win::Call::ToggleDock);}, || {let _=win::call(win::Call::ToggleNotice);}, || {let _=win::call(win::Call::ToggleIntegrated);}, || {}); }
     if let Err(e) = app::start(how) {
+        // Only the version, Windows build, and HRESULT: no settings or account data.
+        let _ = std::fs::write(util::data_dir().join("startup-error.txt"), format!("DotaDesk {}\nWindows build {}\nHRESULT 0x{:08X}\n", env!("CARGO_PKG_VERSION"), util::build(), e.code().0 as u32));
         taskbar::give_back(PATIENCE);
         install::failed(&e);
         std::process::exit(1);
